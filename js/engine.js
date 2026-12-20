@@ -8,7 +8,7 @@ export const other = (t) => (t === "r" ? "b" : "r");
 export const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase().trim();
 
 export function newRoom() {
-  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, opts: { family: false, timer: 0, custom: [] }, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
+  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, bots: {}, opts: { family: false, timer: 0, custom: [] }, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
 }
 
 export function shuffle(a, rand = Math.random) {
@@ -135,7 +135,7 @@ export function apply(st, env, uid, a) {
       }
       if (role === "spy") {
         const cur = spyOf(st, a.team);
-        if (cur && cur !== uid) { if (env.online(cur)) return false; st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
+        if (cur && cur !== uid) { if (env.online(cur) && !isBot(st, cur)) return false; /* on peut prendre la place d'un joueur de test */ st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
         if (playing) st.knows[uid] = a.team;
       }
       st.players[uid] = { team: a.team, role };
@@ -149,6 +149,19 @@ export function apply(st, env, uid, a) {
       all.forEach((u, i) => { const team = solo || i % 2 === 0 ? "r" : "b"; st.players[u] = { team, role: spyOf(st, team) ? "op" : "spy" }; });
       return true;
     }
+    case "bots": { // remplit les places vides avec des joueurs de test
+      if (!isHost || st.phase !== "lobby") return false;
+      st.bots ||= {};
+      const free = BOT_NAMES.filter((n) => !Object.values(st.bots).includes(n));
+      const add = (team, role) => { const u = "bot-" + Math.floor(env.rand() * 1e9).toString(36); st.bots[u] = free.shift() || "Robot"; st.players[u] = { team, role }; };
+      for (const t of ["r", "b"]) { if (!spyOf(st, t)) add(t, "spy"); if (!opsOf(st, t).length) add(t, "op"); }
+      return true;
+    }
+    case "nobots":
+      if (!isHost || st.phase !== "lobby") return false;
+      for (const u of Object.keys(st.bots || {})) delete st.players[u];
+      st.bots = {};
+      return true;
     case "opts":
       if (!isHost || st.phase !== "lobby") return false;
       if (typeof a.family === "boolean") st.opts.family = a.family;
@@ -191,6 +204,34 @@ export function apply(st, env, uid, a) {
       return true;
   }
   return false;
+}
+
+// ---------- joueurs de test ----------
+export const BOT_NAMES = ["Robert le Robot", "Bip-Bip", "Gégé 3000", "Ordi-Nathalie", "Mme Michu", "Le Grille-Pain"];
+const BOT_CLUES = ["Vacances", "Danger", "Soirée", "Famille", "Argent", "Musique", "Sport", "Amour", "Bizarre", "Chaleur", "Hiver", "Bruit", "Mystère", "Enfance", "Fatigue", "Voyage", "Bonheur", "Colère", "Gourmandise", "Lumière"];
+export const isBot = (st, u) => !!(st.bots && st.bots[u]);
+
+// Le coup qu'un joueur de test doit jouer maintenant, ou null. Il triche un peu (il connaît la grille) pour que la partie avance.
+// Un Indic de test ne joue que si aucun vrai Indic de son équipe n'est là.
+export function botMove(st, env) {
+  if (!st.bots || !Object.keys(st.bots).length || !env.key) return null;
+  if (st.phase === "clue") {
+    const u = spyOf(st, st.turn);
+    if (!isBot(st, u)) return null;
+    const word = shuffle(BOT_CLUES, env.rand).find((w) => !clueProblem(st, w)) || "Truc";
+    return { u, a: { t: "clue", word, n: 1 + Math.floor(env.rand() * 2) } };
+  }
+  if (st.phase !== "guess") return null;
+  const ops = opsOf(st, st.turn);
+  if (ops.some((u) => !isBot(st, u) && env.online(u))) return null;
+  const u = ops.find((x) => isBot(st, x));
+  if (!u) return null;
+  const dice = [...`${st.gid}${st.tn}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 7) / 1000; // même décision à chaque instant du tour
+  if (st.tried && dice < 0.35) return { u, a: { t: "pass", tn: st.tn } };
+  const free = st.rev.map((r, i) => (r ? -1 : i)).filter((i) => i >= 0);
+  const mine = free.filter((i) => env.key[i] === st.turn);
+  const i = st.marks[u] != null && !st.rev[st.marks[u]] ? st.marks[u] : env.rand() < 0.6 && mine.length ? mine[Math.floor(env.rand() * mine.length)] : free[Math.floor(env.rand() * free.length)];
+  return { u, a: st.marks[u] === i ? { t: "guess", i, tn: st.tn } : { t: "mark", i, tn: st.tn } }; // il montre d'abord son choix, puis le retourne
 }
 
 // Chrono : la recherche s'arrête à la fin du temps ; pour l'indice, il ne fait que mettre la pression.

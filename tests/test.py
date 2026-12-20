@@ -1,5 +1,5 @@
 """Teste tout dans Chrome, sans toucher à Firebase. Usage : python tests/test.py   (captures dans tests/captures/)"""
-import functools, http.server, sys, threading
+import functools, http.server, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -134,4 +134,20 @@ with sync_playwright() as p:
     clue(s, "lointain", 1); o.wait_for_selector(".clueword"); s.wait_for_selector(".card.key-n"); i = s.locator(".card.key-n").first.get_attribute("data-i")
     o.click(f'.card[data-i="{i}"]'); o.click("[data-do=guess]"); s.wait_for_selector("#clue-form")
     assert s.locator(".card.rev").count() == 2; print("partie à 2 contre le fantôme : ok")
+    # seul contre les joueurs de test, sur téléphone
+    c3 = ctx(); s = c3.new_page(); s.set_default_timeout(15000); s.on("pageerror", lambda e: errors.append(f"Solo: {e}")); s.on("dialog", lambda d: d.accept())
+    s.goto(URL + "?local=Solo&rapide"); s.fill("#in-name", "Solo"); s.click("#btn-create"); s.wait_for_selector("#lobby:not([hidden])")
+    s.click('[data-seat="r:op"]'); s.wait_for_selector('[data-seat="r:op"][aria-pressed=true]'); s.click("[data-do=bots]")
+    s.wait_for_function("document.querySelectorAll('.team .who i').length >= 3"); shot(s, "10-bots-salon")
+    s.click('[data-seat="r:spy"]'); s.wait_for_selector('[data-seat="r:spy"][aria-pressed=true]'); s.click('[data-seat="r:op"]'); s.wait_for_selector('[data-seat="r:op"][aria-pressed=true]')
+    s.click("[data-do=bots]"); s.wait_for_function("document.querySelectorAll('.team.r .who')[0].textContent.includes('bot')")
+    s.click("[data-do=start]:not([disabled])"); s.wait_for_selector(".card")
+    t0 = time.time(); tours = 0
+    while not s.locator("#dlg[open]").count() and time.time() - t0 < 90:
+        if s.locator("[data-do=guess]").count() == 0 and "Touche un mot" in s.inner_text("#g-bar") and not s.locator("#flash:not([hidden])").count():
+            i = s.locator(".card:not(.rev)").first.get_attribute("data-i"); s.click(f'.card[data-i="{i}"]'); s.wait_for_selector("[data-do=guess]"); s.click("[data-do=guess]"); tours += 1
+            if tours == 1: s.wait_for_timeout(500); shot(s, "11-bots-partie")
+        s.wait_for_timeout(250)
+    assert s.locator("#dlg[open]").count(), "la partie contre les bots ne finit pas"
+    print(f"seul contre les bots : partie finie en {time.time() - t0:.0f} s, {tours} cartes retournées par le joueur")
     print("ERREURS :", errors or "aucune"); br.close(); sys.exit(1 if errors else 0)

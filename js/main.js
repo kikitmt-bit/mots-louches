@@ -18,8 +18,8 @@ let code = null, meta = null, members = {}, st = null, priv = null;
 let sel = null, pending = null, lastId = 0, hostGone = 0, endSeen = null, unsub = [], wake = null;
 
 const uid = () => net && net.uid;
-const name = (u) => esc((members[u] && members[u].name) || "?");
-const online = (u) => !!members[u] && members[u].online !== false;
+const name = (u) => esc((members[u] && members[u].name) || (st && st.bots && st.bots[u]) || "?");
+const online = (u) => !!(st && st.bots && st.bots[u]) || (!!members[u] && members[u].online !== false);
 const mine = () => (st && st.players[uid()]) || {};
 const isHost = () => meta && meta.host === uid();
 const playing = () => st && (st.phase === "clue" || st.phase === "guess");
@@ -67,7 +67,7 @@ function open(c) {
   code = c; st = null;
   store.set("room", c);
   history.replaceState(null, "", link(c, LOCAL));
-  host = makeHost(net, c, () => members);
+  host = makeHost(net, c, () => members, params.has("rapide") ? 150 : 2200);
   unsub = [
     net.listenMeta(c, (m) => { meta = m; host.wanted = isHost(); if (host.wanted) host.become(); else host.stop(); render(); }),
     net.listenMembers(c, (m) => { members = m || {}; host.sync(); render(); }),
@@ -156,10 +156,10 @@ function put(s, h) { if (html.get(s) === h) return; html.set(s, h); $(s).innerHT
 function teamHtml(t) {
   const me = uid(), spy = E.spyOf(st, t), ops = E.opsOf(st, t), p = mine();
   const on = (role) => p.team === t && p.role === role;
-  const who = (u) => (u === me ? `${name(u)} (toi)` : online(u) ? name(u) : `<i>${name(u)} (absent)</i>`);
+  const who = (u) => (u === me ? `${name(u)} (toi)` : E.isBot(st, u) ? `${name(u)} <i>(bot)</i>` : online(u) ? name(u) : `<i>${name(u)} (absent)</i>`);
   return `<div class="team ${t}"><h2>${T[t]}</h2><div class="pic">${face(t, t === "r" ? 0 : 1)}</div>
     <div><p>Le Cerveau</p><p class="who">${spy ? who(spy) : "<i>Place libre</i>"}</p></div>
-    <button data-seat="${t}:spy" aria-pressed="${on("spy")}" ${spy && spy !== me && online(spy) ? "disabled" : ""}>${on("spy") ? "C'est toi" : "Être le Cerveau"}</button>
+    <button data-seat="${t}:spy" aria-pressed="${on("spy")}" ${spy && spy !== me && online(spy) && !E.isBot(st, spy) ? "disabled" : ""}>${on("spy") ? "C'est toi" : "Être le Cerveau"}</button>
     <div><p>Les Indics</p><p class="who">${ops.length ? ops.map(who).join("<br>") : "<i>Personne</i>"}</p></div>
     <button data-seat="${t}:op" aria-pressed="${on("op")}">${on("op") ? "C'est toi" : "Être Indic"}</button></div>`;
 }
@@ -168,7 +168,9 @@ function renderLobby() {
   put("#qr", qrSvg(link(code), { dark: "#1B1730", light: "#FFFDF6", size: 124 }));
   put("#teams", teamHtml("r") + teamHtml("b"));
   const rest = Object.keys(members).filter((u) => online(u) && !st.players[u]);
-  put("#benched", rest.length ? `Sans équipe pour l'instant : <b>${rest.map(name).join(", ")}</b>` : "");
+  const bots = Object.keys(st.bots || {}).length, missing = ["r", "b"].some((t) => !E.spyOf(st, t) || !E.opsOf(st, t).length);
+  put("#benched", (rest.length ? `<p>Sans équipe pour l'instant : <b>${rest.map(name).join(", ")}</b></p>` : "")
+    + (isHost() ? `<p>${missing ? `<button class="link" data-do="bots">+ ${bots ? "Compléter" : "Ajouter des joueurs de test"}</button>${bots ? "" : " pour essayer le jeu seul"}` : ""}${bots && missing ? " · " : ""}${bots ? `<button class="link" data-do="nobots">Retirer les joueurs de test</button>` : ""}</p>` : ""));
   const h = isHost(), o = st.opts;
   $("#opts").hidden = !h;
   if (h) {
@@ -310,7 +312,9 @@ const DO = {
   rules, menu, share, quit, end: endDialog,
   close: () => $("#dlg").close(),
   mute: () => { setMuted(!isMuted()); menu(); },
-  mix: () => act("mix", { uids: Object.keys(members).filter(online) }),
+  mix: () => act("mix", { uids: [...Object.keys(members).filter(online), ...Object.keys(st.bots || {})] }),
+  bots: () => act("bots"),
+  nobots: () => act("nobots"),
   start: () => {
     if (st.phase === "end" && E.startProblem({ players: Object.fromEntries(Object.entries(st.players).filter(([u]) => online(u))) })) { act("lobby"); return; } // quelqu'un est parti : on refait les équipes
     act("start");

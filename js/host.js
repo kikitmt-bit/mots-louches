@@ -1,10 +1,10 @@
 // L'arbitre : un seul téléphone (l'hôte) applique les règles et écrit l'état. S'il disparaît, un autre prend le relais.
 import * as E from "./engine.js";
 
-export function makeHost(net, code, getMembers) {
-  let st = null, key = null, active = false, busy = false, last = 0;
+export function makeHost(net, code, getMembers, botDelay = 2200) {
+  let st = null, key = null, active = false, busy = false, last = 0, botAt = 0, botFor = "";
   const acts = {}, unsub = {};
-  const online = (u) => { const m = getMembers()[u]; return !!m && m.online !== false; };
+  const online = (u) => { if (st && E.isBot(st, u)) return true; const m = getMembers()[u]; return !!m && m.online !== false; };
   const env = () => ({ host: net.uid, now: net.now(), rand: Math.random, online, key });
   const write = () => { st.seq++; net.writeState(code, st).catch((e) => console.error("écriture", e)); };
   const inGame = () => st && (st.phase === "clue" || st.phase === "guess");
@@ -55,7 +55,15 @@ export function makeHost(net, code, getMembers) {
     }
     if (!active) return;
     const e = env();
-    if (E.timeUp(st, e)) write();
+    if (E.timeUp(st, e)) return write();
+    // joueurs de test : ils attendent un peu avant chaque coup, comme de vrais joueurs
+    const m = E.botMove(st, e);
+    if (!m) { botFor = ""; return; }
+    const k = `${st.gid}:${st.tn}:${m.a.t}`;
+    if (k !== botFor) { botFor = k; botAt = t + botDelay * (m.a.t === "guess" ? 0.5 : 0.8 + Math.random() * 0.8); return; }
+    if (t < botAt) return;
+    botFor = "";
+    if (E.apply(st, e, m.u, m.a)) write();
   }
   const api = { become, stop, sync, tick, wanted: false, get active() { return active; } };
   return api;
