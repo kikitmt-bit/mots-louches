@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mots Louches</title>
+<meta name="description" content="Le jeu d'indices et de mots à jouer entre amis, sur vos téléphones. Rien à installer.">
+<meta property="og:title" content="Mots Louches">
+<meta property="og:description" content="Un mot, un chiffre, et surtout ne réveillez pas Mémé. Rejoins la partie !">
+<meta name="theme-color" content="#FFC72C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;700&family=Bowlby+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home" class="screen">
+  <div id="home-faces" class="lineup"></div>
+  <h1>Mots<br>Louches</h1>
+  <p class="lead">Un mot, un chiffre, et surtout ne réveillez pas Mémé.</p>
+  <form id="home-form" class="stack" novalidate>
+    <label for="in-name">Ton prénom</label>
+    <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done">
+    <div class="row">
+      <div class="grow"><label for="in-code">Code de la partie</label>
+      <input id="in-code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD"></div>
+      <button id="btn-join" class="btn">Rejoindre</button>
+    </div>
+    <p id="home-msg" class="msg" role="alert"></p>
+    <button type="button" id="btn-create" class="btn ghost">Créer une partie</button>
+  </form>
+  <button id="btn-rules" class="link" data-do="rules">Comment on joue ?</button>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <header class="bar"><button class="link" data-do="quit">Quitter</button><button class="link" data-do="rules">Règles</button></header>
+  <section class="invite">
+    <div><p class="small">Code de la partie</p><p id="lobby-code" class="bigcode"></p>
+    <button class="btn small-btn" data-do="share">Inviter des amis</button></div>
+    <div id="qr"></div>
+  </section>
+  <section id="teams" class="teams"></section>
+  <p id="benched" class="small"></p>
+  <details id="opts"><summary>Réglages <span id="opts-sum"></span></summary>
+    <div class="stack">
+      <fieldset id="o-packs"></fieldset>
+      <fieldset><legend>Temps par tour</legend><div id="o-timer" class="seg"></div></fieldset>
+      <div><label for="o-custom">Vos mots à vous (prénoms, private jokes…), séparés par des virgules</label>
+      <textarea id="o-custom" rows="3" placeholder="Tonton Michel, Palavas, la Twingo"></textarea>
+      <p class="small">Jusqu'à 6 d'entre eux apparaissent dans chaque grille.</p></div>
+    </div>
+  </details>
+  <footer id="lobby-foot" class="foot"></footer>
+</main>
+
+<main id="game" class="screen" hidden>
+  <header id="g-top"></header>
+  <div id="g-clue" aria-live="polite"></div>
+  <div id="grid"></div>
+  <footer id="g-bar"></footer>
+</main>
+
+<div id="flash" aria-live="assertive" hidden></div>
+<dialog id="dlg"><div id="dlg-in"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

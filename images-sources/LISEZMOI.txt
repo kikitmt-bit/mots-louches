@@ -1,0 +1,1 @@
+Dépose ici rouge-1.png, bleu-1.png, touriste-1.png, meme-1.png (etc.), puis lance : python tools/images.py

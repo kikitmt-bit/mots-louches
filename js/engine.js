@@ -1,0 +1,200 @@
+// Les règles du jeu, sans affichage ni réseau. Seul le téléphone de l'hôte exécute apply().
+// Types de cartes : r = Moustaches (rouge), b = Binocles (bleu), n = Touriste (neutre), k = Mémé Gâchette (assassin)
+import { PACKS } from "./words.js";
+
+export const GAME = "mots-louches";
+export const VERSION = 1;
+export const other = (t) => (t === "r" ? "b" : "r");
+export const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase().trim();
+
+export function newRoom() {
+  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, opts: { packs: ["classique", "rigolo"], timer: 0, custom: [] }, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
+}
+
+export function shuffle(a, rand = Math.random) {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+export const spyOf = (st, team) => Object.keys(st.players).find((u) => st.players[u].team === team && st.players[u].role === "spy") || null;
+export const opsOf = (st, team) => Object.keys(st.players).filter((u) => st.players[u].team === team && st.players[u].role === "op");
+
+// Peut-on lancer ? Soit deux équipes complètes, soit une seule équipe complète (2-3 joueurs) contre une équipe fantôme.
+export function startProblem(st) {
+  const full = (t) => spyOf(st, t) && opsOf(st, t).length > 0;
+  const empty = (t) => !spyOf(st, t) && !opsOf(st, t).length;
+  if (empty("r") && empty("b")) return "Choisissez vos équipes";
+  for (const t of ["r", "b"]) {
+    if (full(t) || (empty(t) && full(other(t)))) continue;
+    const name = t === "r" ? "Moustaches" : "Binocles";
+    return spyOf(st, t) ? `Il manque un Indic chez les ${name}` : `Il manque un Cerveau chez les ${name}`;
+  }
+  return null;
+}
+
+// Tire 25 mots : environ un quart de mots « spéciaux », le reste en classique ; on évite les mots déjà vus dans ce salon.
+export function drawWords(opts, used = [], rand = Math.random) {
+  const seen = new Set(used.map(norm)), taken = new Set(), out = [];
+  const take = (list, n) => {
+    const fresh = shuffle(list.filter((w) => !seen.has(norm(w))), rand), old = shuffle(list.filter((w) => seen.has(norm(w))), rand);
+    for (const w of [...fresh, ...old]) { if (n <= 0 || out.length >= 25) break; if (taken.has(norm(w))) continue; taken.add(norm(w)); out.push(w); n--; }
+  };
+  const packs = (opts.packs || []).filter((p) => PACKS[p]);
+  const extra = packs.filter((p) => p !== "classique");
+  const classic = packs.includes("classique") || !packs.length;
+  take(opts.custom || [], 6);
+  if (classic) extra.forEach((p) => take(PACKS[p].words, Math.round(8 / extra.length)));
+  else take(extra.flatMap((p) => PACKS[p].words), 25);
+  take(PACKS.classique.words, 25);
+  return shuffle(out, rand);
+}
+
+export function cleanCustom(text) {
+  const seen = new Set();
+  return String(text).split(/[\n,;]+/).map((w) => w.replace(/\s+/g, " ").trim().slice(0, 18)).filter((w) => w && !seen.has(norm(w)) && seen.add(norm(w))).slice(0, 80);
+}
+
+// Renvoie un message si l'indice est interdit, sinon null.
+export function clueProblem(st, word) {
+  const w = String(word || "").trim();
+  if (!w) return "Écris un indice";
+  if (/\s/.test(w)) return "Un seul mot, sans espace";
+  if (w.length > 24) return "C'est trop long";
+  if (!/^[\p{L}\p{N}'’-]+$/u.test(w)) return "Des lettres uniquement";
+  const stem = (x) => norm(x).replace(/(es|s|x)$/, "");
+  for (let i = 0; i < 25; i++) {
+    if (st.rev[i]) continue;
+    const parts = [st.words[i], ...st.words[i].split(/[\s-]+/).filter((p) => p.length > 3)];
+    if (parts.some((p) => stem(p) === stem(w))) return `« ${st.words[i]} » est sur la table`;
+  }
+  return null;
+}
+
+function start(st, env) {
+  if (startProblem(st)) return false;
+  const none = (t) => !spyOf(st, t) && !opsOf(st, t).length;
+  st.ghost = none("r") ? "r" : none("b") ? "b" : null;
+  st.first = st.ghost ? other(st.ghost) : st.first ? other(st.first) : env.rand() < 0.5 ? "r" : "b";
+  st.turn = st.first;
+  st.words = drawWords(st.opts, st.used, env.rand);
+  st.used = [...st.used, ...st.words].slice(-400);
+  env.key = shuffle([...Array(9).fill(st.first), ...Array(8).fill(other(st.first)), ...Array(7).fill("n"), "k"], env.rand);
+  Object.assign(st, { phase: "clue", gid: Math.floor(env.rand() * 1e9).toString(36), rev: Array(25).fill(""), left: { [st.first]: 9, [other(st.first)]: 8 }, clue: null, guesses: 0, marks: {}, log: [], knows: {}, last: null, win: null, why: null, key: null, tn: (st.tn || 0) + 1 });
+  for (const t of ["r", "b"]) if (spyOf(st, t)) st.knows[spyOf(st, t)] = t;
+  clock(st, env);
+  return true;
+}
+
+const clock = (st, env) => { st.deadline = st.opts.timer && !st.win ? env.now + st.opts.timer * 1000 : 0; };
+
+function finish(st, env, team, why) {
+  st.win = team; st.why = why; st.phase = "end"; st.key = env.key; st.deadline = 0; st.marks = {};
+  st.score[team]++;
+}
+
+function flip(st, env, i, by) {
+  const t = env.key[i];
+  st.rev[i] = t; st.tn++;
+  st.last = { i, t, by, tn: st.tn };
+  const cur = st.log[st.log.length - 1];
+  if (by && cur) cur.hits.push({ w: st.words[i], t });
+  if (st.left[t]) st.left[t]--;
+  if (t === "k") finish(st, env, other(st.turn), "meme");
+  else if (t !== "n" && st.left[t] === 0) finish(st, env, t, "mots");
+  return t;
+}
+
+function endTurn(st, env) {
+  st.marks = {}; st.clue = null; st.phase = "clue"; st.tn++;
+  st.turn = other(st.turn);
+  if (st.ghost === st.turn) { // l'équipe fantôme trouve un de ses mots à chaque tour
+    const mine = env.key.map((t, i) => (t === st.ghost && !st.rev[i] ? i : -1)).filter((i) => i >= 0);
+    flip(st, env, mine[Math.floor(env.rand() * mine.length)], null);
+    if (st.win) return;
+    st.turn = other(st.ghost);
+  }
+  clock(st, env);
+}
+
+// Applique une action d'un joueur. Renvoie true si elle est acceptée.
+// env : { host, now, rand, online(uid), key } ; env.key (la grille secrète) est rempli par « start ».
+export function apply(st, env, uid, a) {
+  const p = st.players[uid] || null, isHost = uid === env.host, playing = st.phase === "clue" || st.phase === "guess";
+  const myTurn = playing && p && p.team === st.turn;
+  switch (a.t) {
+    case "seat": {
+      if (a.team == null) { delete st.players[uid]; return true; }
+      if (!["r", "b"].includes(a.team)) return false;
+      const role = a.role === "spy" ? "spy" : "op";
+      if (playing) {
+        if (a.team === st.ghost) return false;
+        if (st.knows[uid] && (role !== "spy" || st.knows[uid] !== a.team)) return false; // a vu la grille secrète
+        if (p && p.team !== a.team) return false;
+      }
+      if (role === "spy") {
+        const cur = spyOf(st, a.team);
+        if (cur && cur !== uid) { if (env.online(cur)) return false; st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
+        if (playing) st.knows[uid] = a.team;
+      }
+      st.players[uid] = { team: a.team, role };
+      return true;
+    }
+    case "mix": {
+      if (st.phase !== "lobby" || !isHost) return false;
+      const all = shuffle((a.uids || []).filter((u) => env.online(u)), env.rand);
+      st.players = {};
+      const solo = all.length < 4;
+      all.forEach((u, i) => { const team = solo || i % 2 === 0 ? "r" : "b"; st.players[u] = { team, role: spyOf(st, team) ? "op" : "spy" }; });
+      return true;
+    }
+    case "opts":
+      if (!isHost || st.phase !== "lobby") return false;
+      if (Array.isArray(a.packs)) { const ok = a.packs.filter((x) => PACKS[x]); if (ok.length) st.opts.packs = ok; }
+      if ([0, 60, 120, 180].includes(a.timer)) st.opts.timer = a.timer;
+      if (typeof a.custom === "string") st.opts.custom = cleanCustom(a.custom);
+      return true;
+    case "start":
+      if (!isHost || playing) return false;
+      // on oublie les joueurs partis, pour ne pas lancer avec un Cerveau absent
+      for (const u of Object.keys(st.players)) if (!env.online(u)) delete st.players[u];
+      return start(st, env);
+    case "lobby":
+      if (!isHost || st.phase === "lobby") return false;
+      Object.assign(st, { phase: "lobby", key: null, deadline: 0, marks: {}, win: null, last: null });
+      return true;
+    case "clue": {
+      if (st.phase !== "clue" || !myTurn || p.role !== "spy" || clueProblem(st, a.word)) return false;
+      const n = a.n === "∞" ? "∞" : Math.max(0, Math.min(9, Math.floor(+a.n) || 0));
+      st.clue = { w: String(a.word).trim(), n };
+      st.guesses = n === "∞" || n === 0 ? 99 : n + 1;
+      st.tried = 0; st.phase = "guess"; st.marks = {}; st.tn++;
+      st.log.push({ team: st.turn, ...st.clue, hits: [] });
+      clock(st, env);
+      return true;
+    }
+    case "mark":
+      if (st.phase !== "guess" || !myTurn || p.role !== "op" || a.tn !== st.tn) return false;
+      if (a.i == null || st.rev[a.i] !== "") delete st.marks[uid]; else st.marks[uid] = a.i;
+      return true;
+    case "guess":
+      // tn : si deux joueurs valident en même temps, seul le premier compte
+      if (st.phase !== "guess" || !myTurn || p.role !== "op" || a.tn !== st.tn || st.rev[a.i] !== "") return false;
+      for (const u of Object.keys(st.marks)) if (st.marks[u] === a.i) delete st.marks[u];
+      st.tried++;
+      if (flip(st, env, a.i, uid) !== st.turn) { if (!st.win) endTurn(st, env); } else if (!st.win && --st.guesses <= 0) endTurn(st, env);
+      return true;
+    case "pass":
+      if (st.phase !== "guess" || !myTurn || p.role !== "op" || a.tn !== st.tn || !st.tried) return false;
+      endTurn(st, env);
+      return true;
+  }
+  return false;
+}
+
+// Chrono : la recherche s'arrête à la fin du temps ; pour l'indice, il ne fait que mettre la pression.
+export function timeUp(st, env) {
+  if (st.phase !== "guess" || !st.deadline || env.now < st.deadline) return false;
+  endTurn(st, env);
+  return true;
+}
