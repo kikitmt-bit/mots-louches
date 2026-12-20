@@ -1,6 +1,5 @@
 // L'application : accueil, salon, partie.
 import * as E from "./engine.js";
-import { PACKS } from "./words.js";
 import { face, badge, preload } from "./faces.js";
 import { qrSvg } from "./qr.js";
 import { makeHost } from "./host.js";
@@ -173,10 +172,10 @@ function renderLobby() {
   const h = isHost(), o = st.opts;
   $("#opts").hidden = !h;
   if (h) {
-    put("#o-packs", `<legend>Les mots</legend>` + Object.entries(PACKS).map(([k, p]) => `<label class="check"><input type="checkbox" data-pack="${k}" ${o.packs.includes(k) ? "checked" : ""}><span>${p.name}<small>${p.desc}</small></span></label>`).join(""));
+    put("#o-packs", `<legend>Les mots</legend><label class="check"><input type="checkbox" id="o-family" ${o.family ? "checked" : ""}><span>Version famille<small>Sans les mots coquins ni les gros mots, pour jouer avec les enfants</small></span></label>`);
     put("#o-timer", [[0, "Libre"], [60, "1 min"], [120, "2 min"], [180, "3 min"]].map(([v, l]) => `<button type="button" data-timer="${v}" aria-pressed="${o.timer === v}">${l}</button>`).join(""));
     if (document.activeElement !== $("#o-custom")) $("#o-custom").value = o.custom.join(", ");
-    $("#opts-sum").textContent = `(${o.packs.filter((k) => PACKS[k]).map((k) => PACKS[k].name).join(" + ")}${o.custom.length ? ` + ${o.custom.length} à vous` : ""})`;
+    $("#opts-sum").textContent = `(${[o.family ? "version famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.custom.length ? `${o.custom.length} mots à vous` : ""].filter(Boolean).join(", ")})`;
   }
   const s = { players: Object.fromEntries(Object.entries(st.players).filter(([u]) => online(u))) };
   const why = E.startProblem(s), ghost = !why && ["r", "b"].some((t) => !E.spyOf(s, t));
@@ -332,11 +331,7 @@ document.addEventListener("click", (e) => {
   else if (d.i) { play("tap"); sel = sel === +d.i ? null : +d.i; act("mark", { i: sel, tn: st.tn }); renderGame(); }
 });
 document.addEventListener("change", (e) => {
-  if (e.target.dataset.pack) {
-    const on = [...document.querySelectorAll("[data-pack]:checked")].map((x) => x.dataset.pack);
-    if (!on.length) { e.target.checked = true; return toast("Garde au moins un paquet de mots."); }
-    act("opts", { packs: on });
-  }
+  if (e.target.id === "o-family") act("opts", { family: e.target.checked });
   if (e.target.id === "o-custom") { store.set("custom", e.target.value); act("opts", { custom: e.target.value }); }
 });
 document.addEventListener("submit", (e) => {

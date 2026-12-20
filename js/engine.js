@@ -1,6 +1,6 @@
 // Les règles du jeu, sans affichage ni réseau. Seul le téléphone de l'hôte exécute apply().
 // Types de cartes : r = Moustaches (rouge), b = Binocles (bleu), n = Touriste (neutre), k = Mémé Gâchette (assassin)
-import { PACKS } from "./words.js";
+import { CATS, SPICY_MAX, PER_CAT } from "./words.js";
 
 export const GAME = "mots-louches";
 export const VERSION = 1;
@@ -8,7 +8,7 @@ export const other = (t) => (t === "r" ? "b" : "r");
 export const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase().trim();
 
 export function newRoom() {
-  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, opts: { packs: ["classique", "rigolo"], timer: 0, custom: [] }, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
+  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, opts: { family: false, timer: 0, custom: [] }, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
 }
 
 export function shuffle(a, rand = Math.random) {
@@ -33,20 +33,21 @@ export function startProblem(st) {
   return null;
 }
 
-// Tire 25 mots : environ un quart de mots « spéciaux », le reste en classique ; on évite les mots déjà vus dans ce salon.
+// Tire 25 mots au hasard dans tout le dictionnaire, en mélangeant les familles (3 au plus par famille)
+// et en dosant le piment (3 au plus, aucun en version famille). Les mots déjà vus dans ce salon passent en dernier.
+export const ALL = Object.entries(CATS).flatMap(([cat, c]) => (c.words).map((w) => ({ w, cat, spicy: !!c.spicy })));
 export function drawWords(opts, used = [], rand = Math.random) {
-  const seen = new Set(used.map(norm)), taken = new Set(), out = [];
-  const take = (list, n) => {
-    const fresh = shuffle(list.filter((w) => !seen.has(norm(w))), rand), old = shuffle(list.filter((w) => seen.has(norm(w))), rand);
-    for (const w of [...fresh, ...old]) { if (n <= 0 || out.length >= 25) break; if (taken.has(norm(w))) continue; taken.add(norm(w)); out.push(w); n--; }
-  };
-  const packs = (opts.packs || []).filter((p) => PACKS[p]);
-  const extra = packs.filter((p) => p !== "classique");
-  const classic = packs.includes("classique") || !packs.length;
-  take(opts.custom || [], 6);
-  if (classic) extra.forEach((p) => take(PACKS[p].words, Math.round(8 / extra.length)));
-  else take(extra.flatMap((p) => PACKS[p].words), 25);
-  take(PACKS.classique.words, 25);
+  const seen = new Set(used.map(norm)), taken = new Set(), out = [], per = {};
+  let spicy = 0;
+  const add = (w) => { taken.add(norm(w)); out.push(w); };
+  for (const w of shuffle(opts.custom || [], rand)) { if (out.length >= 6) break; if (!taken.has(norm(w))) add(w); }
+  const pool = ALL.filter((x) => !(opts.family && x.spicy));
+  const order = [...shuffle(pool.filter((x) => !seen.has(norm(x.w))), rand), ...shuffle(pool.filter((x) => seen.has(norm(x.w))), rand)];
+  for (const strict of [true, false]) for (const x of order) {
+    if (out.length >= 25) break;
+    if (taken.has(norm(x.w)) || (x.spicy && spicy >= SPICY_MAX) || (strict && (per[x.cat] || 0) >= PER_CAT)) continue;
+    add(x.w); per[x.cat] = (per[x.cat] || 0) + 1; if (x.spicy) spicy++;
+  }
   return shuffle(out, rand);
 }
 
@@ -150,7 +151,7 @@ export function apply(st, env, uid, a) {
     }
     case "opts":
       if (!isHost || st.phase !== "lobby") return false;
-      if (Array.isArray(a.packs)) { const ok = a.packs.filter((x) => PACKS[x]); if (ok.length) st.opts.packs = ok; }
+      if (typeof a.family === "boolean") st.opts.family = a.family;
       if ([0, 60, 120, 180].includes(a.timer)) st.opts.timer = a.timer;
       if (typeof a.custom === "string") st.opts.custom = cleanCustom(a.custom);
       return true;

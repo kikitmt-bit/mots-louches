@@ -46,8 +46,18 @@ SIM = """async () => {
     for (const t of ['r', 'b']) ok(st.left[t] === env.key.filter((x, i) => x === t && !st.rev[i]).length, 'compte');
     ok(st.why === 'meme' || !st.left[st.win], 'gagnant');
   }
-  const c = E.drawWords({ packs: ['soiree'], custom: ['Zaza', 'Bibi'] }); ok(c.includes('Zaza') && c.length === 25, 'mots perso');
-  return { bad: [...new Set(bad)], stat };
+  const c = E.drawWords({ custom: ['Zaza', 'Bibi'] }); ok(c.includes('Zaza') && c.length === 25, 'mots perso');
+  const cat = Object.fromEntries(E.ALL.map((x) => [x.w, x])), spice = [0, 0, 0, 0];
+  let used = [];
+  for (let n = 0; n < 3000; n++) {
+    const fam = n % 4 === 0, g = E.drawWords({ family: fam }, used), per = {};
+    ok(g.length === 25 && new Set(g.map(E.norm)).size === 25, 'grille de 25');
+    const s = g.filter((w) => cat[w].spicy).length; spice[s]++;
+    ok(!fam || s === 0, 'piment en version famille'); ok(s <= 3, 'trop de piment');
+    g.forEach((w) => (per[cat[w].cat] = (per[cat[w].cat] || 0) + 1)); ok(Math.max(...Object.values(per)) <= 3, 'famille trop présente');
+    used = [...used, ...g].slice(-400);
+  }
+  return { bad: [...new Set(bad)], stat, piment_par_grille: spice, mots: E.ALL.length };
 }"""
 
 with sync_playwright() as p:
@@ -76,8 +86,9 @@ with sync_playwright() as p:
     for n, s in [("Alice", "r:spy"), ("Bruno", "r:op"), ("Chloé", "b:spy"), ("David", "b:op")]:
         P[n].click(f'[data-seat="{s}"]'); P[n].wait_for_selector(f'[data-seat="{s}"][aria-pressed=true]')
     shot(a, "2-salon")
-    a.click("summary"); a.fill("#o-custom", "Tonton Michel, <b>Zoé</b>, Photocopieuse"); a.locator("#o-custom").blur()
-    a.click('[data-timer="120"]'); a.wait_for_selector('[data-timer="120"][aria-pressed=true]'); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('3 à vous')")
+    a.click("summary"); a.check("#o-family"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('famille')")
+    a.fill("#o-custom", "Tonton Michel, <b>Zoé</b>, Photocopieuse"); a.locator("#o-custom").blur()
+    a.click('[data-timer="120"]'); a.wait_for_selector('[data-timer="120"][aria-pressed=true]'); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('3 mots à vous')")
     shot(a, "2-reglages"); a.click("[data-do=start]")
     for pg in P.values(): pg.wait_for_function("document.querySelectorAll('.card').length===25")
     a.wait_for_selector(".card.key-k"); assert P["Bruno"].locator("[class*=key-]").count() == 0, "la grille secrète fuit"
