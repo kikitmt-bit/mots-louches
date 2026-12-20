@@ -79,12 +79,17 @@ with sync_playwright() as p:
 
     a = player("Alice"); r = a.evaluate(SIM); print("moteur, 2000 parties :", r); assert not r["bad"]
     a.click("#btn-create"); assert "prénom" in a.inner_text("#home-msg")
+    a.wait_for_timeout(300); assert a.evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#home-faces').getBoundingClientRect().height < 160"), "accueil déborde"
     a.fill("#in-name", "Alice"); shot(a, "1-accueil")
     a.click("#btn-create"); a.wait_for_selector("#lobby:not([hidden])")
     code = a.inner_text("#lobby-code"); P = {"Alice": a}
     for n in ["Bruno", "Chloé", "David"]: P[n] = join(n, code)
     for n, s in [("Alice", "r:spy"), ("Bruno", "r:op"), ("Chloé", "b:spy"), ("David", "b:op")]:
         P[n].click(f'[data-seat="{s}"]'); P[n].wait_for_selector(f'[data-seat="{s}"][aria-pressed=true]')
+    for q in (a, P["Bruno"]):
+        wide = q.evaluate("[...document.querySelectorAll('#lobby *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className)")
+        assert not wide and q.evaluate("document.documentElement.scrollWidth <= innerWidth"), ("le salon déborde", wide)
+        assert q.evaluate("document.querySelector('.team .pic').getBoundingClientRect().height < 120"), "portrait du salon trop grand"
     shot(a, "2-salon")
     a.click("summary"); a.check("#o-family"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('famille')")
     a.fill("#o-custom", "Tonton Michel, <b>Zoé</b>, Photocopieuse"); a.locator("#o-custom").blur()
