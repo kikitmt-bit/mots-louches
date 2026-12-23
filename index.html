@@ -2,11 +2,17 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Mots Louches</title>
 <meta name="description" content="Le jeu d'indices et de mots à jouer entre amis, sur vos téléphones. Rien à installer.">
 <meta property="og:title" content="Mots Louches">
 <meta property="og:description" content="Un mot, un chiffre, et surtout ne réveillez pas Mémé. Rejoins la partie !">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kikitmt-bit.github.io/mots-louches/">
+<meta property="og:image" content="https://kikitmt-bit.github.io/mots-louches/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FFC72C">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -19,29 +25,30 @@
 <body>
 <main id="home" class="screen">
   <div id="home-faces" class="lineup"></div>
-  <h1>Mots<br>Louches</h1>
+  <h1>Mots <br>Louches</h1>
   <p class="lead">Un mot, un chiffre, et surtout ne réveillez pas Mémé.</p>
   <form id="home-form" class="stack" novalidate>
-    <label for="in-name">Ton prénom</label>
+    <label for="in-name" class="noname">Ton prénom</label>
     <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done">
-    <div class="row">
-      <div class="grow"><label for="in-code">Code de la partie</label>
+    <div class="row" id="code-row">
+      <div class="grow" id="code-cell"><label for="in-code">Code de la partie</label>
       <input id="in-code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD"></div>
       <button id="btn-join" class="btn">Rejoindre</button>
     </div>
     <p id="home-msg" class="msg" role="alert"></p>
     <button type="button" id="btn-create" class="btn ghost">Créer une partie</button>
   </form>
-  <button id="btn-rules" class="link" data-do="rules">Comment on joue ?</button>
+  <p class="links"><button id="btn-rules" class="link" data-do="rules">Comment on joue ?</button><a id="btn-tele" class="link">Télé ou tablette</a></p>
 </main>
 
 <main id="lobby" class="screen" hidden>
   <header class="bar"><button class="link" data-do="quit">Quitter</button><button class="link" data-do="rules">Règles</button></header>
   <section class="invite">
     <div><p class="small">Code de la partie</p><p id="lobby-code" class="bigcode"></p>
-    <button class="btn small-btn" data-do="share">Inviter des amis</button></div>
+    <button class="btn small-btn" data-do="share">Inviter des amis</button><p class="howto">Scannez avec vos téléphones, écrivez votre prénom, c'est parti.</p></div>
     <div id="qr"></div>
   </section>
+  <div id="tvlink"></div>
   <section id="teams" class="teams"></section>
   <div id="benched" class="small"></div>
   <details id="opts"><summary>Réglages <span id="opts-sum"></span></summary>
@@ -57,12 +64,18 @@
 </main>
 
 <main id="game" class="screen" hidden>
+  <aside id="panel-r" class="panel r"></aside><aside id="panel-b" class="panel b"></aside>
   <header id="g-top"></header>
   <div id="g-clue" aria-live="polite"></div>
   <div id="grid"></div>
   <footer id="g-bar"></footer>
 </main>
 
+<div id="dodo" aria-hidden="true"><img src="images/meme-dort.webp" alt=""><i>z</i><i>z</i><i>z</i></div>
+<div id="draw" aria-live="polite" hidden></div>
+<div id="announce" aria-live="polite" hidden></div>
+<div id="offline" role="status" hidden>Connexion perdue, on réessaie…</div>
+<button id="wake" hidden>Touche l'écran pour activer le son</button>
 <div id="flash" aria-live="assertive" hidden></div>
 <dialog id="dlg"><div id="dlg-in"></div></dialog>
 <div id="toast" role="status" hidden></div>

@@ -1,13 +1,24 @@
 // L'arbitre : un seul téléphone (l'hôte) applique les règles et écrit l'état. S'il disparaît, un autre prend le relais.
 import * as E from "./engine.js";
 
+// Une télé ou une tablette posée au milieu est un membre comme les autres, avec ce nom réservé.
+export const TV = "#tele";
+export const isTv = (m) => !!m && m.name === TV;
+const on = (m) => !!m && m.online !== false;
+// Qui lance et règle la partie : l'hôte, ou le premier téléphone arrivé si l'hôte est la télé (qui peut aussi lancer).
+export function bossOf(members, host) {
+  if (on(members[host]) && !isTv(members[host])) return host;
+  return Object.keys(members).filter((u) => on(members[u]) && !isTv(members[u])).sort((a, b) => (members[a].joined || 0) - (members[b].joined || 0) || (a < b ? -1 : 1))[0] || null;
+}
+
 export function makeHost(net, code, getMembers, botDelay = 2200) {
   let st = null, key = null, active = false, busy = false, last = 0, botAt = 0, botFor = "";
   const acts = {}, unsub = {};
   const online = (u) => { if (st && E.isBot(st, u)) return true; const m = getMembers()[u]; return !!m && m.online !== false; };
-  const env = () => ({ host: net.uid, now: net.now(), rand: Math.random, online, key });
+  const tv = (u) => isTv(getMembers()[u]);
+  const env = () => ({ tv, board: () => Object.values(getMembers()).some((m) => isTv(m) && m.online !== false), boss: (u) => tv(u) || u === bossOf(getMembers(), net.uid), now: net.now(), rand: Math.random, online, key });
   const write = () => { st.seq++; net.writeState(code, st).catch((e) => console.error("écriture", e)); };
-  const inGame = () => st && (st.phase === "clue" || st.phase === "guess");
+  const inGame = () => E.isPlaying(st);
 
   const shareKey = () => { for (const u of Object.keys(st.knows || {})) net.writePrivate(code, u, { gid: st.gid, key }).catch((e) => console.error("grille secrète", e)); };
 

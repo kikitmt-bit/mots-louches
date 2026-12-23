@@ -67,6 +67,7 @@ function eyes(style, h, look = 1.5) {
     case "louche": return both(`<circle cx="${x}" cy="${y}" r="9" fill="${WHITE}"/>` + pup(4));
     case "miclos": return both(`<circle cx="${x}" cy="${y}" r="9" fill="${WHITE}"/>${pup(1)}<path d="M${x - 10} ${y + 1}A10 10 0 0 1 ${x + 10} ${y + 1}Z" fill="var(--lid)"/>`);
     case "mechant": return both(`<clipPath id="ey${look}"><circle cx="${x}" cy="${y}" r="9"/></clipPath><circle cx="${x}" cy="${y}" r="9" fill="${WHITE}"/>${pup(2.5, 3.6)}<path clip-path="url(#ey${look})" d="M${x - 12} ${y - 13}H${x + 12}V${y - 1}L${x - 12} ${y - 8}Z" fill="var(--lid)"/>`);
+    case "dort": return both(line(`M${x - 8} ${y - 1}Q${x} ${y + 8} ${x + 8} ${y - 1}`, INK, 3.6));
     case "joie": return both(line(`M${x - 8} ${y + 3}Q${x} ${y - 7} ${x + 8} ${y + 3}`, INK, 3.6));
     case "clin": return line(`M${x - 8} ${y + 2}h16`, INK, 3.6) + `<circle cx="${200 - x}" cy="${y}" r="9" fill="${WHITE}"/><circle cx="${200 - x + 1}" cy="${y + 1}" r="4.2" fill="${INK}"/>`;
     default: return "";
@@ -265,3 +266,6 @@ export const CAST = {
     { name: "Mémé Gâchette", skin: S[0], head: "poire", hair: "chignon", hairColor: "blanc", brows: "fronce", browColor: "gris", eyes: "mechant", look: 0, nose: "crochet", mouth: "rougepince", glasses: { style: "rondes", color: BLACK }, body: { color: TEAL, style: "cardigan", accent: CREAM }, extras: ["perles", "grain", "pistolet"] },
   ],
 };
+
+// Mémé endormie, pour le coin de la télé (tools/scenes.py)
+export const DODO = { ...CAST.meme[0], brows: "haut", eyes: "dort", mouth: "o", extras: ["perles", "grain", "bigoudis"] };

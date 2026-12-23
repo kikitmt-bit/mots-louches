@@ -2,12 +2,14 @@
 import * as E from "./engine.js";
 import { face, badge, preload } from "./faces.js";
 import { qrSvg } from "./qr.js";
-import { makeHost } from "./host.js";
-import { play, buzz, unlock, isMuted, setMuted } from "./sound.js";
+import { makeHost, bossOf, isTv, TV } from "./host.js";
+import { play, buzz, unlock, isMuted, setMuted, isMusic, setMusic, music, isReady } from "./sound.js";
+import { REACT, sticker, throwReaction, announce, confetti, drawTeams, stopDraw } from "./fx.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const params = new URLSearchParams(location.search), LOCAL = params.get("local");
+const TELE = params.has("tele"), FAST = params.has("rapide"); // TELE : cet écran est le plateau commun (télé ou tablette)
 const PRE = LOCAL ? `ml_${LOCAL}_` : "ml_";
 const store = { get(k) { try { return localStorage.getItem(PRE + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(PRE + k) : localStorage.setItem(PRE + k, v); } catch {} } };
 const T = { r: "Moustaches", b: "Binocles", n: "Touriste", k: "Mémé Gâchette" };
@@ -15,29 +17,41 @@ const safe = (t) => (T[t] ? t : "");
 
 let net = null, host = null, ready = null;
 let code = null, meta = null, members = {}, st = null, priv = null;
+let targets = new Set(), clueN = 1, warned = null; // ce que prépare le Cerveau, sur son téléphone seulement
 let sel = null, pending = null, lastId = 0, hostGone = 0, endSeen = null, unsub = [], wake = null;
 
 const uid = () => net && net.uid;
-const name = (u) => esc((members[u] && members[u].name) || (st && st.bots && st.bots[u]) || "?");
+const name = (u) => esc(isTv(members[u]) ? "La télé" : (members[u] && members[u].name) || (st && st.bots && st.bots[u]) || "?");
 const online = (u) => !!(st && st.bots && st.bots[u]) || (!!members[u] && members[u].online !== false);
+const people = () => Object.keys(members).filter((u) => online(u) && !isTv(members[u]));
+const hasTv = () => Object.values(members).some((m) => isTv(m) && m.online !== false);
 const mine = () => (st && st.players[uid()]) || {};
+const boss = () => meta && bossOf(members, meta.host);
+const isBoss = () => TELE || boss() === uid();
 const isHost = () => meta && meta.host === uid();
-const playing = () => st && (st.phase === "clue" || st.phase === "guess");
-const myTurn = () => playing() && mine().team === st.turn;
+const playing = () => E.isPlaying(st);
+const myTurn = () => playing() && (mine().team === st.turn || mine().team === "x");
+const canPick = () => st.phase === "guess" && (TELE || (myTurn() && mine().role === "op"));
+const canAim = () => st.phase === "clue" && myTurn() && mine().role === "spy";
+const canCover = () => st.phase === "cover" && myTurn() && mine().role === "spy";
+const present = () => ({ players: Object.fromEntries(Object.entries(st.players).filter(([u]) => online(u))) });
+const problem = () => E.startProblem(present(), hasTv());
+const sfx = (n, x) => { if (TELE || !hasTv()) play(n, x); }; // avec une télé, c'est elle qui fait les bruits
 
 // ---------- connexion ----------
 function connect() {
   return (ready ??= import(LOCAL ? "./localnet.js" : "./net.js").then(async (m) => { await m.init(); net = m; }).catch((e) => { ready = null; throw e; }));
 }
+const ROOM = TELE ? "teleroom" : "room";
 function say(t) { $("#home-msg").textContent = t; }
 let toastT;
 function toast(t) { $("#toast").textContent = t; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($("#toast").hidden = true), 3000); }
-function show(id) { for (const s of ["home", "lobby", "game"]) $("#" + s).hidden = s !== id; if (id !== "game") delete document.body.dataset.turn; }
+function show(id) { document.body.dataset.screen = id; for (const s of ["home", "lobby", "game"]) $("#" + s).hidden = s !== id; if (id !== "game") delete document.body.dataset.turn; }
 
 async function enter(create) {
-  const n = $("#in-name").value.trim();
-  if (!n) { say("Écris d'abord ton prénom."); $("#in-name").focus(); return; }
-  store.set("name", n);
+  const n = TELE ? TV : $("#in-name").value.trim();
+  if (!n || (!TELE && n === TV)) { say("Écris d'abord ton prénom."); $("#in-name").focus(); return; }
+  if (!TELE) store.set("name", n);
   let c = $("#in-code").value.trim().toUpperCase();
   if (!create && !/^[A-Z]{4}$/.test(c)) { say("Le code fait 4 lettres."); $("#in-code").focus(); return; }
   say(create ? "Création de la partie…" : "Connexion…");
@@ -52,10 +66,10 @@ async function enter(create) {
       const s = E.newRoom(); s.opts.custom = E.cleanCustom(store.get("custom") || "");
       await net.writeState(c, s);
     } else {
-      if (!(await net.getMeta(c))) { say(`Aucune partie avec le code ${c}.`); store.set("room", null); return; }
+      if (!(await net.getMeta(c))) { say(`Aucune partie avec le code ${c}.`); store.set(ROOM, null); return; }
       await net.joinRoom(c, { name: n, joined: Date.now() });
       const s = await net.readState(c);
-      if (s && s.game !== E.GAME) { net.leave(c); say("Ce code est celui d'un autre jeu."); store.set("room", null); return; }
+      if (s && s.game !== E.GAME) { net.leave(c); say("Ce code est celui d'un autre jeu."); store.set(ROOM, null); return; }
     }
     say("");
     open(c);
@@ -64,24 +78,32 @@ async function enter(create) {
 }
 
 function open(c) {
-  code = c; st = null;
-  store.set("room", c);
-  history.replaceState(null, "", link(c, LOCAL));
-  host = makeHost(net, c, () => members, params.has("rapide") ? 150 : 2200);
+  code = c; st = null; queue = []; holding = false; autoSent = false;
+  store.set(ROOM, c);
+  history.replaceState(null, "", link(c, LOCAL, TELE));
+  host = makeHost(net, c, () => members, FAST ? 150 : 2200);
   unsub = [
     net.listenMeta(c, (m) => { meta = m; host.wanted = isHost(); if (host.wanted) host.become(); else host.stop(); render(); }),
-    net.listenMembers(c, (m) => { members = m || {}; host.sync(); render(); }),
+    net.listenMembers(c, (m) => { members = m || {}; host.sync(); render(); sitDown(); }),
     net.listenPrivate(c, (p) => { priv = p; render(); }),
-    net.listenState(c, (s) => { if (s && s.game === E.GAME) { const p = st; st = s; onState(p); } }),
+    net.listenState(c, (s) => { if (s && s.game === E.GAME) { queue.push(s); if (!holding) nextState(); } }),
   ];
   keepAwake();
 }
-function link(c, local) { return `${location.origin}${location.pathname}?${local ? `local=${encodeURIComponent(local)}&` : ""}r=${c}`; }
+function link(c, local, tele) { return `${location.origin}${location.pathname}?${local ? `local=${encodeURIComponent(local)}&` : ""}${tele ? "tele&" : ""}r=${c}`; }
+// En arrivant au salon, on est placé tout seul dans une équipe (et on peut en changer).
+let autoSent = false;
+function sitDown() {
+  if (TELE || autoSent || !st || st.phase !== "lobby" || !members[uid()] || !meta) return;
+  autoSent = true;
+  if (!st.players[uid()]) act("seat", { auto: true });
+}
+const home = () => { const q = [LOCAL && `local=${encodeURIComponent(LOCAL)}`, TELE && "tele"].filter(Boolean).join("&"); return location.pathname + (q ? "?" + q : ""); };
 async function quit() {
   if (!confirm("Quitter la partie ? Tu pourras revenir avec le code.")) return;
-  unsub.forEach((f) => f && f()); host.stop(); store.set("room", null);
+  unsub.forEach((f) => f && f()); host.stop(); store.set(ROOM, null);
   try { await Promise.race([net.leave(code), new Promise((r) => setTimeout(r, 1500))]); } catch {}
-  location.href = location.pathname + (LOCAL ? `?local=${encodeURIComponent(LOCAL)}` : "");
+  location.href = home();
 }
 
 function act(t, data = {}) {
@@ -100,11 +122,15 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) keepAwake();
 });
 
+let offSince = 0;
 // Si l'hôte est parti (ou ne répond plus), un autre téléphone prend le relais.
 setInterval(() => {
   if (!code || !meta || !st) return;
   host.tick();
-  drawTime();
+  if (playing() && !holding) { drawTime(); drawBar(); }
+  music(TELE && (st.phase === "lobby" || playing()));
+  offSince = net.connected ? 0 : offSince || Date.now();
+  $("#offline").hidden = !offSince || Date.now() - offSince < 2500;
   if (isHost() || !net.connected || document.hidden) { hostGone = 0; return; }
   const stuck = pending && Date.now() - pending.at > 6000;
   if (online(meta.host)) hostGone = 0; else hostGone ||= Date.now();
@@ -118,31 +144,65 @@ const LINES = {
   wrong: ["Cadeau pour l'équipe d'en face.", "Ils vous remercient.", "Aïe aïe aïe."],
   n: ["Il cherchait juste la plage.", "Il voulait une photo.", "Perdu, comme vous."],
 };
-let flashT;
-function flash(l, team) {
+let flashT, holding = false, queue = [], susp = null;
+
+// Les états arrivent dans l'ordre. Avant de montrer une carte retournée, un court suspense : la carte tremble, tambour.
+function nextState() {
+  const s = queue.shift(); if (!s) return;
+  const p = st, l = s.last, reveal = p && p.gid === s.gid && l && l.by && l.tn !== (p.last && p.last.tn);
+  const go = () => { susp = null; holding = false; st = s; onState(p); nextState(); };
+  if (!reveal || FAST || document.hidden || queue.length > 1) return go();
+  holding = true; susp = l.i; sel = null; render(); sfx("drum"); setTimeout(go, 850);
+}
+
+function flash(l, team, after) {
   const t = safe(l.t), f = $("#flash"), el = $("#grid").children[l.i], r = el && el.getBoundingClientRect();
-  const pick = (a) => a[l.tn % a.length], ok = l.by && t === team;
-  const sub = !l.by ? "L'équipe fantôme marque un point." : t === "k" ? "Elle s'est réveillée. C'est perdu !" : t === "n" ? pick(LINES.n) : ok ? pick(LINES.ok) : pick(LINES.wrong);
-  if (r) { f.style.setProperty("--x", r.left + r.width / 2 + "px"); f.style.setProperty("--y", r.top + r.height / 2 + "px"); }
-  f.hidden = true; f.className = "t-" + t;
-  f.innerHTML = `<div class="big">${face(t, l.i)}</div><strong>${t === "k" ? T.k : t === "n" ? "Un touriste" : T[t]}</strong><span>${sub}</span>`;
-  void f.offsetWidth; f.hidden = false;
-  play(t === "k" ? "meme" : t === "n" ? "meh" : ok ? "good" : "bad"); buzz(t === "k" ? [200, 80, 200, 80, 400] : ok ? 40 : [80, 60, 80]);
+  const pick = (a) => a[l.tn % a.length], ok = l.by && t === team, cur = st.log[st.log.length - 1];
+  const sub = !l.by ? (l.why === "bonus" ? "Un mot recouvert, c'est cadeau." : "L'équipe fantôme a trouvé un mot.") : t === "k" ? "Elle s'est réveillée. C'est perdu !" : t === "n" ? pick(LINES.n) : ok ? pick(LINES.ok) : pick(LINES.wrong);
+  sfx(t === "k" ? "meme" : t === "n" ? "meh" : ok ? "good" : l.by ? "bad" : "flip", ok && cur ? cur.hits.filter((h) => h.t === team).length - 1 : 0);
+  buzz(t === "k" ? [200, 80, 200, 80, 400] : ok ? 40 : [80, 60, 80]);
   clearTimeout(flashT);
-  flashT = setTimeout(() => { f.hidden = true; if (st.phase === "end") endDialog(); }, t === "k" ? 3200 : 1700);
+  const show = TELE || !hasTv(); // avec une télé, tout le monde regarde la télé
+  if (show) {
+    if (r) { f.style.setProperty("--x", r.left + r.width / 2 + "px"); f.style.setProperty("--y", r.top + r.height / 2 + "px"); }
+    f.hidden = true; f.className = "t-" + t;
+    f.innerHTML = `<div class="big">${face(t, l.i)}</div><strong>${t === "k" ? T.k : t === "n" ? "Un touriste" : T[t]}</strong><span>${sub}</span>`;
+    void f.offsetWidth; f.hidden = false;
+  }
+  flashT = setTimeout(() => { f.hidden = true; if (st.phase === "end") endDialog(); else after && after(); }, FAST ? 250 : t === "k" ? 3200 : 1700);
 }
 
 function onState(p) {
   if (pending && st.done[uid()] >= pending.id) pending = null;
-  if (sel != null && (st.phase !== "guess" || st.rev[sel] || !myTurn())) sel = null;
-  const newRound = p && p.gid !== st.gid, flipped = p && !newRound && st.phase !== "lobby" && st.last && st.last.tn !== (p.last && p.last.tn);
+  if (sel != null && (st.rev[sel] || !canPick())) sel = null;
+  const fresh = !p, newRound = p && p.gid !== st.gid && playing(), flipped = p && !newRound && st.phase !== "lobby" && st.last && st.last.tn !== (p.last && p.last.tn);
   if ($("#dlg").open && (newRound || (p && st.phase === "lobby" && p.phase !== "lobby"))) $("#dlg").close();
-  render();
-  if (flipped) flash(st.last, p.turn);
+  const aim = canAim() && (fresh || newRound || p.phase !== "clue" || p.turn !== st.turn);
+  if (aim || newRound) { targets.clear(); clueN = 1; warned = null; }
+  if (st.phase === "lobby" && p && p.phase !== "lobby") autoSent = false;
+  render(); sitDown();
+  const team = T[safe(st.turn)], swap = p && !newRound && playing() && p.turn !== st.turn;
+  const call = () => { if (aim || canCover()) { play("mine"); buzz(120); } else sfx("turn"); announce(aim ? "À toi !" : `Au tour des ${team}`, aim ? "Trouve un indice" : "", safe(st.turn)); };
+  if (flipped) flash(st.last, p.turn, swap ? call : null);
   else if (st.phase === "end" && endSeen !== st.gid && $("#flash").hidden) endDialog();
-  if (p && p.phase === "clue" && st.phase === "guess") { play("clue"); if (myTurn() && mine().role === "op") buzz([60, 40, 60]); }
-  if (st.phase === "clue" && myTurn() && mine().role === "spy" && (!p || newRound || p.phase !== "clue" || p.turn !== st.turn)) { if (!flipped) play("turn"); buzz(120); }
+  else if (newRound) {
+    const me = mine();
+    play("mine"); announce(TELE || !me.team ? `Les ${team} commencent` : me.role === "spy" ? "Tu es le Cerveau" : "Tu es Indic", TELE || !me.team ? "25 mots sur la table" : me.team === "x" ? "pour les deux équipes" : `chez les ${T[me.team]}`, me.team === "b" || me.team === "r" ? me.team : safe(st.turn));
+  } else if (p && st.whistle && st.whistle.tn !== (p.whistle && p.whistle.tn)) { sfx("whistle"); announce("Indice refusé !", `${plain(st.whistle.by)} a sifflé la faute`, safe(st.turn)); }
+  else if (swap) call();
+  if (p && p.phase === "clue" && st.phase === "guess") {
+    sfx("clue"); if (!(mine().role === "spy" && mine().team === st.turn)) announce(`${st.clue.w.toUpperCase()} ${st.clue.n}`, `L'indice des ${team}`, safe(st.turn));
+    if (myTurn() && mine().role === "op") buzz([60, 40, 60]);
+  }
+  if (p && !newRound && playing() && p.turn === st.turn && !p.deadline && st.deadline && !st.opts.timer) { sfx("hourglass"); announce("Plus qu'une minute !", "Le sablier est lancé", safe(st.turn)); }
+  if (p && st.react && st.react.id !== (p.react && p.react.id)) { throwReaction(st.react.e, plain(st.react.u)); sfx("react" + st.react.e); }
+  if (p && st.phase === "lobby" && st.draw && st.draw !== p.draw) {
+    const all = Object.entries(st.players);
+    if (TELE || !hasTv()) drawTeams(all.map(([u, x]) => ({ team: x.team, spy: x.role === "spy", html: who(u, x.team) })), T, all.every(([, x]) => x.team === "r"), sfx);
+  } else if (st.phase !== "lobby") stopDraw();
+  if (p && st.phase === "lobby" && Object.keys(st.players).length > Object.keys(p.players).length) sfx("join");
 }
+const plain = (u) => (members[u] && members[u].name) || (st.bots && st.bots[u]) || "?";
 
 function render() {
   if (!code || !st || !meta) return;
@@ -153,69 +213,88 @@ function render() {
 const html = new Map(); // n'écrit dans la page que ce qui a changé
 function put(s, h) { if (html.get(s) === h) return; html.set(s, h); $(s).innerHTML = h; }
 
+// Chaque joueur a une tête de son équipe, toujours la même pendant la soirée.
+const mug = (u, t) => `<span class="mug">${t === "x" ? face("n", 1) : face(t, Math.max(0, E.teamOf(st, t).indexOf(u)) + (t === "b" ? 1 : 0))}</span>`;
+function who(u, t) { return `<span class="p ${online(u) ? "" : "off"}">${mug(u, t)}<span>${name(u)}${u === uid() ? " (toi)" : E.isBot(st, u) ? " <i>(bot)</i>" : online(u) ? "" : " <i>(absent)</i>"}</span></span>`; }
 function teamHtml(t) {
-  const me = uid(), spy = E.spyOf(st, t), ops = E.opsOf(st, t), p = mine();
+  const me = uid(), spy = E.spyOf(st, t), ops = E.ownOps(st, t), p = mine(), n = E.teamOf(st, t).length, x = E.teamOf(st, "x")[0];
   const on = (role) => p.team === t && p.role === role;
-  const who = (u) => (u === me ? `${name(u)} (toi)` : E.isBot(st, u) ? `${name(u)} <i>(bot)</i>` : online(u) ? name(u) : `<i>${name(u)} (absent)</i>`);
-  return `<div class="team ${t}"><h2>${T[t]}</h2><div class="pic">${face(t, t === "r" ? 0 : 1)}</div>
-    <div><p>Le Cerveau</p><p class="who">${spy ? who(spy) : "<i>Place libre</i>"}</p></div>
-    <button data-seat="${t}:spy" aria-pressed="${on("spy")}" ${spy && spy !== me && online(spy) && !E.isBot(st, spy) ? "disabled" : ""}>${on("spy") ? "C'est toi" : "Être le Cerveau"}</button>
-    <div><p>Les Indics</p><p class="who">${ops.length ? ops.map(who).join("<br>") : "<i>Personne</i>"}</p></div>
-    <button data-seat="${t}:op" aria-pressed="${on("op")}">${on("op") ? "C'est toi" : "Être Indic"}</button></div>`;
+  const btn = (role, text, off) => (TELE ? "" : `<button data-seat="${t}:${role}" aria-pressed="${on(role)}" ${off ? "disabled" : ""}>${on(role) ? "C'est toi" : text}</button>`);
+  return `<div class="team ${t}"><h2>${badge(t)}${T[t]}</h2>
+    <div class="role"><p>Le Cerveau</p><div class="who">${spy ? who(spy, t) : `<i>${n ? "Tiré au sort" : "Place libre"}</i>`}</div>${btn("spy", "Être le Cerveau", spy && spy !== me && online(spy) && !E.isBot(st, spy))}</div>
+    <div class="role grow"><p>Les Indics</p><div class="who">${ops.map((u) => who(u, t)).join("") || (x ? `<i>${name(x)}, pour les deux</i>` : "") || (hasTv() && n ? `<i>Ceux qui jouent sur ${TELE ? "cet écran" : "la télé"}</i>` : "<i>Personne</i>")}</div>${btn("op", "Être Indic")}</div></div>`;
 }
+const tvAddress = () => `${location.host}${location.pathname.replace(/index\.html$/, "")}tv`;
 function renderLobby() {
   $("#lobby-code").textContent = code;
   put("#qr", qrSvg(link(code), { dark: "#1B1730", light: "#FFFDF6", size: 124 }));
   put("#teams", teamHtml("r") + teamHtml("b"));
-  const rest = Object.keys(members).filter((u) => online(u) && !st.players[u]);
+  put("#tvlink", TELE ? "" : hasTv() ? "<b>Télé connectée</b>" : `<button class="link" data-do="tvhelp">Jouer avec une télé ou une tablette</button>`);
+  const rest = people().filter((u) => !st.players[u]), x = E.teamOf(st, "x")[0], h = isBoss(), o = st.opts;
   const bots = Object.keys(st.bots || {}).length, missing = ["r", "b"].some((t) => !E.spyOf(st, t) || !E.opsOf(st, t).length);
-  put("#benched", (rest.length ? `<p>Sans équipe pour l'instant : <b>${rest.map(name).join(", ")}</b></p>` : "")
-    + (isHost() ? `<p>${missing ? `<button class="link" data-do="bots">+ ${bots ? "Compléter" : "Ajouter des joueurs de test"}</button>${bots ? "" : " pour essayer le jeu seul"}` : ""}${bots && missing ? " · " : ""}${bots ? `<button class="link" data-do="nobots">Retirer les joueurs de test</button>` : ""}</p>` : ""));
-  const h = isHost(), o = st.opts;
-  $("#opts").hidden = !h;
-  if (h) {
-    put("#o-packs", `<legend>Les mots</legend><label class="check"><input type="checkbox" id="o-family" ${o.family ? "checked" : ""}><span>Version famille<small>Sans les mots coquins ni les gros mots, pour jouer avec les enfants</small></span></label>`);
+  put("#benched", (x ? `<p class="duel">${who(x, "x")} <span>devine pour les deux équipes</span></p>` : "")
+    + (rest.length ? `<p>Sans équipe pour l'instant : <b>${rest.map(name).join(", ")}</b></p>` : "")
+    + (h && people().length === 3 && !x && !bots && !hasTv() ? `<p>Vous êtes trois : <button class="link" data-do="duel">faire un duel de Cerveaux</button></p>` : "")
+    + (h && !TELE && !x ? `<p>${missing && (bots || people().length < 3) ? `<button class="link" data-do="bots">+ ${bots ? "Compléter" : "Ajouter des joueurs de test"}</button>${bots ? "" : " pour essayer le jeu seul"}` : ""}${bots && missing ? " · " : ""}${bots ? `<button class="link" data-do="nobots">Retirer les joueurs de test</button>` : ""}</p>` : ""));
+  $("#opts").hidden = !h || TELE;
+  if (h && !TELE) {
+    const box = (id, on, l, s) => `<label class="check"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span>${l}<small>${s}</small></span></label>`;
+    put("#o-packs", `<legend>Les mots</legend>${box("o-family", o.family, "Version famille", "Sans les mots coquins ni les gros mots, pour jouer avec les enfants")}${box("o-loose", o.loose, "Indices à rallonge", "Autorise les noms composés et les titres : New York, Star Wars")}`);
     put("#o-timer", [[0, "Libre"], [60, "1 min"], [120, "2 min"], [180, "3 min"]].map(([v, l]) => `<button type="button" data-timer="${v}" aria-pressed="${o.timer === v}">${l}</button>`).join(""));
     if (document.activeElement !== $("#o-custom")) $("#o-custom").value = o.custom.join(", ");
-    $("#opts-sum").textContent = `(${[o.family ? "version famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.custom.length ? `${o.custom.length} mots à vous` : ""].filter(Boolean).join(", ")})`;
+    $("#opts-sum").textContent = `(${[o.family ? "version famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.loose ? "indices à rallonge" : "", o.custom.length ? `${o.custom.length} mots à vous` : ""].filter(Boolean).join(", ")})`;
   }
-  const s = { players: Object.fromEntries(Object.entries(st.players).filter(([u]) => online(u))) };
-  const why = E.startProblem(s), ghost = !why && ["r", "b"].some((t) => !E.spyOf(s, t));
+  const why = problem(), ghost = !why && ["r", "b"].some((t) => !E.teamOf(present(), t).length), alone = people().length + bots < (hasTv() ? 1 : 2);
   put("#lobby-foot", (st.score.r + st.score.b ? `<p class="small">Manches gagnées : Moustaches ${+st.score.r}, Binocles ${+st.score.b}</p>` : "") + (h
-    ? `${ghost ? `<p class="small">Une seule équipe : vous jouerez contre une équipe fantôme.</p>` : ""}<div class="row"><button class="btn ghost" data-do="mix">Mélanger</button><button class="btn grow" data-do="start" ${why ? "disabled" : ""}>${why || "Lancer la partie"}</button></div>`
-    : `<p><b>${why ? why + "." : "Tout est prêt."}</b> ${name(meta.host)} lancera la partie.</p>`));
+    ? `${ghost ? `<p class="small">Une seule équipe : vous jouerez ensemble contre une équipe fantôme.</p>` : ""}<div class="row"><button class="btn ghost" data-do="mix" ${alone ? "disabled" : ""}>Tirer au sort</button><button class="btn grow" data-do="start" ${why ? "disabled" : ""}>${alone ? "En attente de joueurs…" : why || "Lancer la partie"}</button></div>`
+    : `<p><b>${why ? why + "." : "Tout est prêt."}</b> ${name(boss())} lancera la partie.</p>`));
 }
 
 // ---------- partie ----------
+const turnName = () => (st.phase === "end" ? st.win : st.turn);
 function renderGame() {
   const p = mine(), key = st.key || (p.role === "spy" && priv && priv.gid === st.gid ? priv.key : null), turn = safe(st.turn), over = st.phase === "end";
-  document.body.dataset.turn = over ? safe(st.win) : turn;
-  const role = over ? "Partie finie" : !p.team ? "Tu regardes" : `${p.role === "spy" ? "Cerveau" : "Indic"}, ${T[p.team]}`;
+  document.body.dataset.turn = safe(turnName());
+  const role = over ? "Partie finie" : !p.team ? "Tu regardes" : p.team === "x" ? "Indic des deux équipes" : `${p.role === "spy" ? "Cerveau" : "Indic"}, ${T[p.team]}`;
   const sc = (t) => `<div class="score ${t} ${!over && turn === t ? "on" : ""}" role="img" aria-label="${T[t]} : ${+st.left[t]} mots restants">${badge(t)}${+st.left[t]}</div>`;
-  put("#g-top", `${sc("r")}<button id="g-menu" data-do="menu">${role}<u>Menu</u></button>${sc("b")}`);
-  put("#g-clue", over ? `<span>${st.win === st.ghost ? "L'équipe fantôme gagne" : `Les ${T[safe(st.win)]} gagnent`}</span>`
-    : st.phase === "clue" ? `<span>${p.role === "spy" && myTurn() ? "À toi de trouver un indice" : `${name(E.spyOf(st, turn))} cherche un indice pour les ${T[turn]}`}</span><span class="time" hidden></span>`
-    : `<span class="clueword ${st.clue.w.length > 9 ? "long" : ""}">${esc(st.clue.w)}</span><span class="cluenum">${esc(st.clue.n)}</span><span class="small">Essais<br>restants : ${st.guesses > 20 ? "∞" : +st.guesses}</span><span class="time" hidden></span>`);
+  put("#g-top", TELE ? `<span>Pour rejoindre : <b>${esc(code)}</b></span><span class="tools"><button class="link" data-do="music">Musique : ${isMusic() ? "oui" : "non"}</button><button class="link" data-do="mute">Son : ${isMuted() ? "non" : "oui"}</button><button class="link" data-do="full">Plein écran</button><button class="link" data-do="menu">Menu</button></span>`
+    : `${sc("r")}<div id="g-mid"><b>${role}</b><span>${(st.log || []).length ? `<button class="link" data-do="clues">Indices</button>` : ""}<button class="link" data-do="menu">Menu</button></span></div>${sc("b")}`);
+  const spy = E.spyOf(st, turn);
+  put("#g-clue", over ? `<span class="say">${st.win === st.ghost ? "L'équipe fantôme gagne" : `Les ${T[safe(st.win)]} gagnent`}</span>`
+    : st.phase === "cover" ? `<span class="say">${canCover() ? (st.cover === st.ghost ? "L'équipe fantôme joue" : "Indice refusé : c'est cadeau") : st.cover === st.ghost ? `${name(spy)} fait jouer l'équipe fantôme` : `${name(spy)} recouvre un mot`}</span>`
+    : st.phase === "clue" ? `<span class="say">${canAim() ? "Trouve un indice pour ton équipe" : `${name(spy)} cherche un indice pour les ${T[turn]}`}</span><span class="time" hidden></span>`
+    : `<span class="clueword">${esc(st.clue.w)}</span><span class="cluenum">${esc(st.clue.n)}</span><span class="tries">${tries()}</span><span class="time" hidden></span>`);
+  for (const t of ["r", "b"]) put("#panel-" + t, panel(t));
   drawGrid(key);
   drawBar();
   drawTime();
+  fitClue();
+}
+const tries = () => (st.guesses > 20 ? "Essais<br>illimités" : st.clue.n !== "∞" && st.tried >= st.clue.n ? "Essai<br>bonus" : `Encore<br>${+st.guesses} essai${st.guesses > 1 ? "s" : ""}`);
+function panel(t) {
+  const ghost = t === st.ghost, ops = E.opsOf(st, t), spy = E.spyOf(st, t), log = (st.log || []).filter((l) => l.team === t).slice(-4).reverse();
+  return `<h2>${T[t]}</h2><div class="left"><b>${+st.left[t]}</b><span>mot${st.left[t] > 1 ? "s" : ""}<br>à trouver</span></div>
+    <div class="crew">${ghost ? `<p class="fant">Équipe fantôme</p>` : `${spy ? `<div class="boss"><small>Le Cerveau</small>${who(spy, t)}</div>` : ""}${ops.map((u) => who(u, st.players[u].team)).join("")}`}</div>
+    <ul class="log">${log.map((l) => `<li class="${l.refused ? "refused" : ""}"><b>${esc(l.w)} ${esc(l.n)}</b><span>${l.hits.map((h) => `<i class="hit-${safe(h.t)}"></i>`).join("")}</span></li>`).join("")}</ul>`;
 }
 
 function drawGrid(key) {
-  const g = $("#grid"), canPick = st.phase === "guess" && myTurn() && mine().role === "op";
-  g.className = key ? "spy" : "";
+  const g = $("#grid"), pick = canPick() && !holding, aim = canAim(), cover = canCover();
+  g.className = `${key ? "spy" : ""} ${pick ? "pick" : ""}`;
   if (g.dataset.gid !== st.gid) {
     g.dataset.gid = st.gid;
-    g.innerHTML = st.words.map((w, i) => `<button class="card" data-i="${i}" data-was="${safe(st.rev[i])}"><span class="m"></span><span class="f"></span><span class="w">${esc(w).replace(/-/g, "-<wbr>")}</span><span class="kb"></span></button>`).join("");
+    g.innerHTML = st.words.map((w, i) => `<button class="card" style="--i:${(i % 5) + Math.floor(i / 5)}" data-i="${i}" data-was="${safe(st.rev[i])}"><span class="m"></span><span class="f"></span><span class="w">${esc(w).replace(/-/g, "-<wbr>")}</span><span class="kb"></span></button>`).join("");
+    if (!st.rev.some(Boolean)) { g.classList.add("deal"); setTimeout(() => g.classList.remove("deal"), 900); }
   }
   [...g.children].forEach((c, i) => {
-    const t = safe(st.rev[i]), k = key ? safe(key[i]) : "", [m, f, , kb] = c.children;
+    const t = safe(st.rev[i]), k = key ? safe(key[i]) : "", [m, f, , kb] = c.children, own = k && k === mine().team;
     if (t && c.dataset.was !== t) c.dataset.pop = Date.now() + 2200;
     if (t && !f.innerHTML) f.innerHTML = face(t, i);
     c.dataset.was = t;
-    c.className = `card${t ? ` rev t-${t}` : ""}${k ? ` key-${k}` : ""}${sel === i ? " sel" : ""}${c.dataset.pop > Date.now() ? " pop" : ""}`;
+    const aimed = !t && own && targets.has(i), can = !t && (pick || (aim && own) || (cover && k === st.cover));
+    c.className = `card${t ? ` rev t-${t}` : ""}${k ? ` key-${k}` : ""}${sel === i ? " sel" : ""}${aimed ? " tgt" : ""}${cover && can ? " can" : ""}${susp === i ? " susp" : ""}${c.dataset.pop > Date.now() ? " pop" : ""}`;
     if (k && c.dataset.k !== k) { c.dataset.k = k; kb.innerHTML = badge(k); }
-    c.disabled = !!t || !canPick;
+    c.disabled = !can;
     c.setAttribute("aria-label", st.words[i] + (t ? `, ${T[t]}` : k ? `, secret : ${T[k]}` : ""));
     const marks = t ? "" : Object.keys(st.marks).filter((u) => st.marks[u] === i && u !== uid()).map((u) => `<b>${name(u)}</b>`).join("");
     if (c.dataset.m !== marks) { c.dataset.m = marks; m.innerHTML = marks; }
@@ -227,48 +306,77 @@ function drawGrid(key) {
 const pen = document.createElement("canvas").getContext("2d");
 function fit() {
   const g = $("#grid"); if ($("#game").hidden || !g.children.length) return;
-  const big = innerWidth >= 700 && innerHeight >= 700 ? 34 : 21, w = g.children[0].clientWidth - 5;
-  pen.font = `700 100px ${getComputedStyle(document.documentElement).getPropertyValue("--cond")}`;
+  g.classList.toggle("mini", g.children[0].clientHeight < 58); // clavier ouvert ou petit écran : pas de place pour les emblèmes
+  const css = getComputedStyle(document.documentElement), W0 = g.children[0].clientWidth - (TELE ? 16 : 5), H = g.children[0].clientHeight, spy = g.classList.contains("spy");
+  const side = spy && H < 58 && innerHeight <= 520 && innerWidth > innerHeight ? 34 : 0; // téléphone couché : l'emblème est à gauche du mot
+  const big = Math.max(11, Math.min(H * 0.37, W0 * 0.42, 72)), W = W0 - side;
+  pen.font = `700 100px ${css.getPropertyValue("--cond")}`;
+  const len = (x) => pen.measureText(x).width, sp = len(" ");
   for (const c of g.children) {
-    const one = Math.max(...st.words[c.dataset.i].toUpperCase().split(/(?<=-)|\s+/).map((x) => pen.measureText(x).width));
-    const rev = c.classList.contains("rev"), size = Math.min(rev ? big * 0.62 : big, (w / one) * 100), el = c.children[2];
+    const parts = st.words[c.dataset.i].toUpperCase().split(/(?<=-)|\s+/), one = Math.max(...parts.map(len)), rev = c.classList.contains("rev"), el = c.children[2];
+    let size = Math.min(rev ? big * 0.6 : big, (W / one) * 100);
+    const lines = () => { let n = 1, x = 0; for (const p of parts) { const w = (len(p) * size) / 100; if (x && x + w + (sp * size) / 100 > W) { n++; x = w; } else x += w + (sp * size) / 100; } return n; };
+    const room = rev ? H * 0.45 : H - (spy && H >= 58 ? 21 : 6);
+    while (size > 9 && lines() * size * 1.04 > room) size -= 1;
     el.style.fontSize = size + "px";
-    el.style.transform = !rev && size < big * 0.8 ? `scaleY(${Math.min(1.7, (big * 0.8) / size)})` : ""; // un mot long gagne en hauteur ce qu'il perd en largeur
+    el.style.transform = !rev && lines() === 1 && size < big * 0.7 ? `scaleY(${Math.min(1.6, (big * 0.7) / size)})` : ""; // un mot long gagne en hauteur ce qu'il perd en largeur
   }
 }
-addEventListener("resize", fit);
-if (document.fonts) document.fonts.addEventListener("loadingdone", fit);
+// L'indice aussi reste entier, sur une seule ligne.
+function fitClue() {
+  const css = getComputedStyle(document.documentElement), len = (x) => pen.measureText(x).width;
+  const cw = $(".clueword"); if (!cw) return;
+  const box = $("#g-clue"), used = [...box.children].filter((e) => e !== cw && !e.hidden).reduce((a, e) => a + e.offsetWidth + (TELE ? 34 : 13), 0);
+  pen.font = `400 100px ${css.getPropertyValue("--display")}`;
+  cw.style.fontSize = Math.max(12, Math.min(TELE ? innerHeight * 0.085 : 34, ((box.clientWidth - used - 8) / len(st.clue.w.toUpperCase())) * 100)) + "px";
+}
+const refit = () => { fit(); fitClue(); };
+addEventListener("resize", refit);
+if (document.fonts) document.fonts.addEventListener("loadingdone", refit);
 
 let barKey = "";
+const NUMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, "∞"];
+const stickers = () => { const p = mine(); return TELE || !p.team || (p.role === "spy" && st.phase === "guess" && myTurn()) ? "" : `<div class="stickers">${REACT.map(([l], i) => `<button data-react="${i}" aria-label="${l}">${sticker(i)}</button>`).join("")}</div>`; };
 function drawBar() {
-  const p = mine(); let k, h;
-  const spy = p.team && E.spyOf(st, p.team), absent = playing() && p.role === "op" && (!spy || !online(spy)) && E.opsOf(st, p.team).length > 1;
+  const p = mine(); let k, h, wait = "";
+  const turn = safe(st.turn), spy = p.team && p.team !== "x" && E.spyOf(st, p.team), absent = playing() && p.role === "op" && p.team !== "x" && (!spy || !online(spy)) && E.ownOps(st, p.team).length > (hasTv() ? 0 : 1);
+  const hurry = ["clue", "guess"].includes(st.phase) && !st.ghost && !st.deadline && net.now() - st.since > E.HURRY_AFTER + 500 && (TELE || (p.team && p.team !== "x" && !myTurn())) ? `<button class="btn ghost slim" data-do="hurry">Lancer le sablier</button>` : "";
   if (st.phase === "end") h = `<button class="btn" data-do="end">Voir le résultat</button>`;
-  else if (st.phase === "clue" && myTurn() && p.role === "spy") {
+  else if (canCover()) h = `<span class="grow">${st.cover === st.ghost ? `Touche le mot des ${T[safe(st.ghost)]} que le fantôme va trouver` : "Touche un de tes mots pour le recouvrir"}</span>`;
+  else if (canAim()) {
     k = "clue" + st.gid + st.tn; // ne pas redessiner pendant que le Cerveau écrit
-    h = `<form id="clue-form" novalidate><p id="clue-err" class="msg" role="alert"></p><input id="clue-w" aria-label="Ton indice" placeholder="Ton indice" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><select id="clue-n" aria-label="Nombre de mots">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0, "∞"].map((n) => `<option>${n}</option>`).join("")}</select><button class="btn">Envoyer</button></form>`;
-  } else if (st.phase === "guess" && myTurn() && p.role === "op") {
-    h = sel != null ? `<button class="btn" data-do="guess">Retourner « ${esc(st.words[sel])} »</button>` : `<span class="grow">${st.tried ? "Touche un mot" : "Touche un mot pour le proposer à ton équipe"}</span>`;
+    h = `<form id="clue-form" novalidate><p id="clue-err" class="msg" role="alert"></p><p class="tip small">Touche tes mots pour les compter</p><input id="clue-w" aria-label="Ton indice" placeholder="Ton indice" maxlength="28" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><div class="step" role="group" aria-label="Nombre de mots"><button type="button" data-step="-1" aria-label="Moins">–</button><output id="clue-n">${clueN}</output><button type="button" data-step="1" aria-label="Plus">+</button></div><button class="btn">Envoyer</button></form>`;
+  } else if (canPick()) {
+    h = sel != null ? `<button class="btn" data-do="guess">Retourner « ${esc(st.words[sel])} »</button>` : `<span class="grow">${st.tried ? "Touchez un autre mot" : TELE ? "Touchez un mot, ici ou sur un téléphone" : "Touche un mot pour le proposer à ton équipe"}</span>`;
     if (st.tried) h += `<button class="btn ghost" data-do="pass">On s'arrête là</button>`;
+    h += hurry;
   } else if (absent) h = `<span class="grow">Votre Cerveau est absent.</span><button class="btn" data-do="takespy">Prendre sa place</button>`;
-  else if (!p.team) h = ["r", "b"].filter((t) => t !== st.ghost).map((t) => `<button class="btn ghost" data-seat="${t}:op">Aider les ${T[t]}</button>`).join("");
-  else if (st.phase === "guess") h = `<span>${myTurn() ? "Ton équipe cherche. Reste de marbre." : `Les ${T[safe(st.turn)]} cherchent…`}</span>`;
-  else h = `<span>${myTurn() ? "Ton Cerveau réfléchit…" : `C'est aux ${T[safe(st.turn)]} de jouer`}</span>`;
+  else if (TELE) h = `<span class="grow">${st.phase === "clue" ? "Chut, ça réfléchit… et Mémé dort." : "Un instant…"}</span>${hurry}`;
+  else if (!p.team) h = E.teamOf(st, "x").length ? "<span>Duel en cours. Tu joueras à la prochaine !</span>" : ["r", "b"].filter((t) => t !== st.ghost).map((t) => `<button class="btn ghost" data-seat="${t}:op">Aider les ${T[t]}</button>`).join("");
+  else {
+    wait = st.phase === "guess" ? (myTurn() ? "Ton équipe cherche. Reste de marbre." : `Les ${T[turn]} cherchent…`) : myTurn() ? `${name(E.spyOf(st, turn))} réfléchit…` : `C'est aux ${T[turn]} de jouer`;
+    const whistle = st.phase === "guess" && p.role === "spy" && p.team !== st.turn ? `<button class="btn ghost slim" data-do="contest">Indice interdit ?</button>` : "";
+    h = `<div class="wait"><span>${wait}</span>${hurry || whistle}</div>${stickers()}`;
+  }
   k ??= h;
   if (k !== barKey) { barKey = k; $("#g-bar").innerHTML = h; }
 }
+function setN(n) { clueN = n; const o = $("#clue-n"); if (o) o.textContent = n; }
 
+let lastSec = null;
 function drawTime() {
   const el = $("#g-clue .time"); if (!el) return;
   const s = st && st.deadline ? Math.max(0, Math.ceil((st.deadline - net.now()) / 1000)) : null;
-  el.hidden = s == null; if (s == null) return;
+  el.hidden = s == null; if (s == null) { lastSec = null; return; }
   el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   el.classList.toggle("low", s <= 10);
+  if (s !== lastSec && lastSec != null && s <= 10) sfx(s === 0 ? "timeup" : s % 2 ? "tick" : "tock");
+  lastSec = s;
 }
 
 // ---------- fenêtres ----------
 function dialog(h) { $("#dlg-in").innerHTML = h; if (!$("#dlg").open) $("#dlg").showModal(); $("#dlg").scrollTop = 0; }
-const hist = () => ((st.log || []).length ? `<h2>Les indices</h2><ul class="hist">${st.log.map((l) => `<li class="${safe(l.team)}"><b>${esc(l.w)} ${esc(l.n)}</b><br>${l.hits.map((x) => `<em class="hit-${safe(x.t)}">${esc(x.w)}</em>`).join("") || "Rien trouvé"}</li>`).join("")}</ul>` : "");
+const hist = () => ((st.log || []).length ? `<h2>Les indices</h2><ul class="hist">${st.log.map((l) => `<li class="${safe(l.team)}"><b>${esc(l.w)} ${esc(l.n)}</b>${l.by ? ` <small>${name(l.by)}</small>` : ""}${l.refused ? " <small>(refusé)</small>" : ""}<br>${l.hits.map((x) => `<em class="hit-${safe(x.t)}">${esc(x.w)}</em>`).join("") || "Rien trouvé"}</li>`).join("")}</ul>` : "");
 function rules() {
   dialog(`<h2>Comment on joue ?</h2><div class="lineup">${face("r", 0)}${face("b", 1)}${face("n", 0)}${face("k")}</div>
   <p>Deux équipes, 25 mots. La première qui retrouve <b>tous ses mots</b> gagne.</p>
@@ -278,26 +386,47 @@ function rules() {
   <li>Un mot à vous : continuez. Un touriste ou un mot adverse : c'est à l'autre équipe.</li>
   <li><b>Mémé Gâchette</b> : partie perdue, tout de suite.</li></ol>
   <p><b>Pour le Cerveau :</b> pas de mot visible sur la table, pas de mot de la même famille, et aucune grimace.</p>
+  <p><b>Le Cerveau d'en face a triché ?</b> L'autre Cerveau peut refuser son indice : le tour s'arrête, et il recouvre un de ses propres mots.</p>
+  <p><b>Ils sont trop lents ?</b> Après 30 secondes, l'équipe qui attend peut lancer un sablier d'une minute.</p>
   <p><b>0</b> veut dire « aucun mot à nous là-dedans », <b>∞</b> « autant que vous voulez ».</p>
-  <p><b>À 2 ou 3 :</b> formez une seule équipe. Une équipe fantôme trouve un de ses mots à chaque tour.</p><button class="btn" data-do="close">Fermer</button>`);
+  <p><b>Les équipes :</b> choisissez vos places, ou touchez « Tirer au sort » : le hasard fait les équipes et désigne les Cerveaux.</p>
+  <p><b>À 2 ou 3 :</b> une seule équipe, contre une équipe fantôme. À chaque tour, votre Cerveau choisit le mot qu'elle trouve. Moins elle en trouve, meilleur est votre score.</p>
+  <p><b>À 3, en duel :</b> deux Cerveaux s'affrontent, et le troisième devine pour les deux.</p>
+  <p><b>Avec une télé ou une tablette :</b> le plateau s'affiche en grand et on peut y toucher les mots. Seuls les deux Cerveaux ont besoin d'un téléphone.</p><button class="btn" data-do="close">Fermer</button>`);
 }
+function clues() { dialog(`${hist() || "<p>Aucun indice pour l'instant.</p>"}<button class="btn" data-do="close">Fermer</button>`); }
 function menu() {
-  const list = (t) => `<p><b>${T[t]} :</b> ${t === st.ghost ? "équipe fantôme" : Object.keys(st.players).filter((u) => st.players[u].team === t).map((u) => name(u) + (st.players[u].role === "spy" ? " (Cerveau)" : "") + (online(u) ? "" : " (absent)")).join(", ")}</p>`;
-  dialog(`<h2>Partie ${esc(code)}</h2>${list("r")}${list("b")}${hist()}
-  <button class="btn" data-do="close">Reprendre</button><button class="btn ghost" data-do="share">Inviter des amis</button><button class="btn ghost" data-do="rules">Règles</button>
-  <button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>
-  ${isHost() && playing() ? `<button class="btn ghost" data-do="lobby">Arrêter et revenir au salon</button>` : ""}<button class="btn ghost" data-do="quit">Quitter</button>`);
+  const list = (t) => `<p><b>${T[t]} :</b> ${t === st.ghost ? "équipe fantôme" : E.teamOf(st, t).map((u) => name(u) + (st.players[u].role === "spy" ? " (Cerveau)" : "") + (online(u) ? "" : " (absent)")).join(", ")}</p>`, x = E.teamOf(st, "x")[0];
+  dialog(`<h2>Partie ${esc(code)}</h2>${list("r")}${list("b")}${x ? `<p><b>Indic des deux :</b> ${name(x)}</p>` : ""}
+  <button class="btn" data-do="close">Reprendre</button>${TELE ? "" : `<button class="btn ghost" data-do="share">Inviter des amis</button>`}<button class="btn ghost" data-do="rules">Règles</button>
+  ${TELE ? "" : `<button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>${hasTv() ? "" : `<button class="btn ghost" data-do="tvhelp">Ajouter une télé ou une tablette</button>`}`}
+  ${isBoss() && playing() ? `<button class="btn ghost" data-do="lobby">Arrêter et revenir au salon</button>` : ""}<button class="btn ghost" data-do="quit">Quitter</button>${hist()}`);
 }
+function tvhelp() {
+  dialog(`<h2>Sur grand écran</h2><p>Le plateau s'affiche en grand, avec les sons et la musique. Vos téléphones restent les manettes.</p>
+  <ol><li>Sur la télé ou la tablette, ouvre le navigateur à l'adresse<br><b class="addr">${esc(tvAddress())}</b></li><li>Tape le code <b>${esc(code)}</b>.</li></ol>
+  <p>Sur une tablette, les Indics touchent directement les mots : seuls les deux Cerveaux ont besoin d'un téléphone.</p>
+  <button class="btn" data-do="close">Compris</button><button class="btn ghost" data-do="betv">Cet appareil sera le plateau</button>`);
+}
+const RATE = ["", "Ouf, c'était moins une.", "Pas mal du tout.", "Du travail propre.", "De vrais professionnels.", "Le fantôme n'en revient pas.", "Vous lisez dans les pensées ?", "Légendaire.", "Trop beau. Montrez vos manches."];
+const PRIZE = {
+  meme: (a) => ["A réveillé Mémé", ""], cerveau: (a) => ["Cerveau en or", `${a.n} mots avec « ${esc(a.w)} »`], flair: (a) => ["Meilleur flair", `${a.n} bons mots`],
+  double: (a) => ["Agent double", `${a.n} mots offerts en face`], guide: (a) => ["Guide touristique", `${a.n} touristes trouvés`],
+};
 function endDialog() {
   const first = endSeen !== st.gid; endSeen = st.gid;
-  const w = safe(st.win), ghost = w === st.ghost;
-  if (first && !ghost) play("win");
-  dialog(`<div class="lineup">${ghost ? face("k") : [0, 1, 2].map((i) => face(w, i)).join("")}</div>
-  <h2>${ghost ? "L'équipe fantôme gagne" : `Les ${T[w]} gagnent !`}</h2>
-  <p>${st.why === "meme" ? `Les ${T[E.other(w)]} ont réveillé Mémé Gâchette.` : ghost ? "Elle a trouvé tous ses mots avant vous." : "Tous leurs mots sont trouvés."}</p>
-  <p><b>Manches gagnées :</b> Moustaches ${+st.score.r}, Binocles ${+st.score.b}</p>
-  ${isHost() ? `<button class="btn" data-do="start">Rejouer, mêmes équipes</button><button class="btn ghost" data-do="lobby">Changer les équipes ou les mots</button>` : `<p>${name(meta.host)} peut relancer une manche.</p>`}
+  const w = safe(st.win), lost = w === st.ghost, x = E.teamOf(st, "x")[0], left = st.ghost && !lost ? +st.left[st.ghost] : 0;
+  const prizes = E.awards(st, (u) => isTv(members[u])).map((a) => { const [title, more] = PRIZE[a.id](a), t = (st.players[a.u] || {}).team; return `<li>${t ? mug(a.u, t) : `<span class="mug">${face("n", 2)}</span>`}<span><b>${title}</b><br>${name(a.u)}${more ? `, ${more}` : ""}</span></li>`; }).join("");
+  const wait = people().filter((u) => !st.players[u]);
+  dialog(`<div class="lineup">${lost ? face("k") : [0, 1, 2].map((i) => face(w, i)).join("")}</div>
+  <h2>${lost ? "L'équipe fantôme gagne" : `Les ${T[w]} gagnent !`}</h2>
+  <p>${st.why === "meme" ? `Les ${T[E.other(w)]} ont réveillé Mémé Gâchette.` : lost ? "Elle a trouvé tous ses mots avant vous." : left ? `<b>Score : ${left} sur 8.</b> ${RATE[left]}` : x ? `${name(E.spyOf(st, w))} gagne avec ${name(x)}.` : "Tous leurs mots sont trouvés."}</p>
+  ${prizes ? `<ul class="prizes">${prizes}</ul>` : ""}
+  <div class="tally"><span class="r">${badge("r")}${+st.score.r}</span><span class="b">${badge("b")}${+st.score.b}</span><small>manches gagnées</small></div>
+  ${wait.length ? `<p>${wait.map(name).join(", ")} ${wait.length > 1 ? "attendent" : "attend"} une place : passez par « Changer les équipes ».</p>` : ""}
+  ${isBoss() ? `<button class="btn" data-do="rotate">Rejouer, nouveaux Cerveaux</button><button class="btn ghost" data-do="start">Rejouer, mêmes rôles</button><button class="btn ghost" data-do="lobby">Changer les équipes ou les mots</button>` : `<p>${name(boss())} peut relancer une manche.</p>`}
   <button class="btn ghost" data-do="close">Voir la grille</button>${hist()}`);
+  if (first) { sfx(lost ? "lose" : "win"); if (!lost) confetti($("#dlg"), w); }
 }
 async function share() {
   const url = link(code);
@@ -308,43 +437,74 @@ async function share() {
 }
 
 // ---------- clics ----------
+function launch(rotate) {
+  if (st.phase === "end" && problem()) return act("lobby"); // quelqu'un est parti : on refait les équipes
+  act("start", { rotate });
+}
+function full() { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); }
 const DO = {
-  rules, menu, share, quit, end: endDialog,
+  rules, menu, clues, tvhelp, share, quit, end: endDialog,
   close: () => $("#dlg").close(),
-  mute: () => { setMuted(!isMuted()); menu(); },
-  mix: () => act("mix", { uids: [...Object.keys(members).filter(online), ...Object.keys(st.bots || {})] }),
+  mute: () => { setMuted(!isMuted()); if (TELE) render(); else menu(); },
+  music: () => { setMusic(!isMusic()); render(); },
+  full,
+  betv: async () => { store.set(ROOM, null); try { await Promise.race([net.leave(code), new Promise((r) => setTimeout(r, 1500))]); } catch {} location.href = link(code, LOCAL && "tele", true); },
+  mix: () => act("mix", { uids: [...people(), ...Object.keys(st.bots || {})] }),
+  duel: () => act("duel", { uids: people() }),
   bots: () => act("bots"),
   nobots: () => act("nobots"),
-  start: () => {
-    if (st.phase === "end" && E.startProblem({ players: Object.fromEntries(Object.entries(st.players).filter(([u]) => online(u))) })) { act("lobby"); return; } // quelqu'un est parti : on refait les équipes
-    act("start");
-  },
+  start: () => launch(false),
+  rotate: () => launch(true),
+  hurry: () => act("hurry"),
+  contest: () => { if (confirm("Refuser cet indice ?\n\nÀ faire s'il contient un mot de la table, un mot de la même famille, ou s'il parle de la place ou des lettres des mots. Leur tour s'arrête et tu recouvres un de tes mots.")) act("contest", { tn: st.tn }); },
   lobby: () => { if (st.phase === "end" || confirm("Arrêter cette manche pour tout le monde ?")) act("lobby"); },
   guess: () => { if (sel != null) act("guess", { i: sel, tn: st.tn }); },
   pass: () => act("pass", { tn: st.tn }),
   takespy: () => act("seat", { team: mine().team, role: "spy" }),
 };
+let reactAt = 0;
+// Télécommande : les flèches se déplacent de carte en carte.
+document.addEventListener("keydown", (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -5, ArrowDown: 5 }[e.key]; if (!TELE || !step || $("#dlg").open) return;
+  const a = document.activeElement, i = a && a.dataset ? +a.dataset.i : NaN, cards = $("#grid").children, btn = $("#g-bar button");
+  let to = null;
+  if ($("#game").hidden || (a && a.closest("#g-top") && step < 5)) return;
+  if (!Number.isInteger(i)) to = step === -5 ? cards[22] : cards[12];
+  else for (let j = i + step; j >= -5 && j < 30; j += step) { if (j < 0) { to = $("#g-top button"); break; } if (j > 24) { to = btn; break; } if (!cards[j].disabled) { to = cards[j]; break; } }
+  if (to) { e.preventDefault(); to.focus(); }
+});
 document.addEventListener("click", (e) => {
   unlock();
   if (e.target === $("#dlg")) return $("#dlg").close();
+  $("#wake").hidden = true;
+  if (e.target.closest("#draw")) return stopDraw(); // on peut passer l'animation
   const b = e.target.closest("button"); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
   else if (d.seat) { const [team, role] = d.seat.split(":"); play("tap"); act("seat", st.phase === "lobby" && mine().team === team && mine().role === role ? { team: null } : { team, role }); }
   else if (d.timer) act("opts", { timer: +d.timer });
-  else if (d.i) { play("tap"); sel = sel === +d.i ? null : +d.i; act("mark", { i: sel, tn: st.tn }); renderGame(); }
+  else if (d.step) { play("tap"); setN(NUMS[Math.max(0, Math.min(NUMS.length - 1, NUMS.indexOf(clueN) + +d.step))]); }
+  else if (d.react) { if (!pending && Date.now() - reactAt > 1200) { reactAt = Date.now(); act("react", { e: +d.react }); } }
+  else if (d.i && !holding) {
+    const i = +d.i; play("tap");
+    if (canCover()) act("cover", { i, tn: st.tn });
+    else if (canAim()) { targets.has(i) ? targets.delete(i) : targets.add(i); setN(targets.size || 1); renderGame(); }
+    else { sel = sel === i ? null : i; act("mark", { i: sel, tn: st.tn }); renderGame(); }
+  }
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "o-family") act("opts", { family: e.target.checked });
+  if (e.target.id === "o-loose") act("opts", { loose: e.target.checked });
   if (e.target.id === "o-custom") { store.set("custom", e.target.value); act("opts", { custom: e.target.value }); }
 });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   if (e.target.id === "home-form") enter(false);
   if (e.target.id === "clue-form") {
-    const w = $("#clue-w").value, why = E.clueProblem(st, w), n = $("#clue-n").value;
+    const w = $("#clue-w").value, near = E.clueWarn(st, w), why = E.clueProblem(st, w) || (near && warned !== w ? `Trop proche de « ${near} » ? Renvoie si tu es sûr` : null);
     $("#clue-err").textContent = why ? why + "." : "";
-    if (!why) { $("#clue-w").blur(); act("clue", { word: w, n: n === "∞" ? n : +n }); }
+    warned = w;
+    if (!why) { $("#clue-w").blur(); act("clue", { word: w, n: clueN }); }
   }
 });
 $("#btn-create").onclick = () => enter(true);
@@ -352,9 +512,14 @@ $("#btn-create").onclick = () => enter(true);
 // ---------- démarrage ----------
 $("#home-faces").innerHTML = face("r", 0) + face("b", 1) + face("k") + face("n", 0);
 $("#in-name").value = store.get("name") || "";
-const room = (params.get("r") || store.get("room") || "").toUpperCase().slice(0, 4);
+const invite = (params.get("r") || "").toUpperCase().slice(0, 4), room = invite || store.get(ROOM) || "";
 $("#in-code").value = room;
+document.body.classList.toggle("tv", TELE); document.body.classList.toggle("fast", FAST);
+if (TELE) { $("#btn-create").textContent = "Nouvelle partie sur cet écran"; $("#btn-join").textContent = "Afficher"; $("#btn-create").classList.remove("ghost"); $("#home-form").prepend($("#btn-create")); $("#home .lead").textContent = "Le plateau s'affiche ici. Vos téléphones servent de manettes."; }
+else if (/^[A-Z]{4}$/.test(invite)) { document.body.classList.add("invited"); $("#home .lead").innerHTML = `On t'attend dans la partie <b>${invite}</b>.`; $("#btn-join").textContent = "Entrer dans la partie"; }
+if (!TELE) $("#btn-tele").href = `?${LOCAL ? "local=tele&" : ""}tele`; else $("#btn-tele").hidden = true;
 preload();
-if (params.get("r") && store.get("name") && store.get("room") === room) enter(false); // page rechargée en pleine partie
+// lien d'invitation et prénom déjà connu, ou page rechargée : on entre directement
+if (/^[A-Z]{4}$/.test(invite) && (TELE || store.get("name"))) { enter(false); if (TELE) setTimeout(() => { $("#wake").hidden = isReady(); }, 1500); }
 else connect().catch(() => {});
 if ("serviceWorker" in navigator && !LOCAL && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
