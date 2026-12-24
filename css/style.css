@@ -206,7 +206,7 @@ details[open] summary::before{content:"–"}
 #flash.t-r{background:var(--r)}
 #flash.t-b{background:var(--b)}
 #flash.t-n{background:var(--n);color:var(--ink)}
-#flash.t-k{background:var(--noir);animation-duration:3.2s}
+
 .sun{position:absolute;left:50%;top:50%;z-index:-1;width:160vmax;height:160vmax;max-width:none;margin:-80vmax;will-change:transform;opacity:.16;animation:tourne 50s linear infinite;pointer-events:none}
 @keyframes tourne{to{transform:rotate(1turn)}}
 #flash{overflow:hidden;isolation:isolate}
@@ -470,32 +470,21 @@ body[data-turn=r] .panel.r,body[data-turn=b] .panel.b{opacity:1;box-shadow:0 0 0
 .tv .eveil{bottom:4vh}.tv .eveil img{width:17vh;height:17vh}.tv .eveil b{font-size:3.400vh}
 #flash.lent{animation-duration:2.500s}
 
-/* elle tire */
-#flash.t-k{animation:fl2 4.600s both}
+/* elle tire : elle sort du noir, nous fixe, le noir tombe avec le coup de feu, et il reste un trou dans le mot */
+#flash.t-k{animation:fl2 4.600s both;background:radial-gradient(circle at 50% 42%,#5A5864,#26252C 42%,#0C0C0F 78%)}
 @keyframes fl2{0%{clip-path:circle(0 at var(--x,50%) var(--y,50%))}8%,94%{clip-path:circle(150% at var(--x,50%) var(--y,50%))}100%{clip-path:circle(0 at 50% 50%)}}
-.tir{position:relative;width:min(88vw,50vh);height:min(88vw,50vh);animation:recul .7s 1.500s cubic-bezier(.2,.9,.3,1) both}
-@keyframes recul{0%{transform:none}14%{transform:translate(-9%,3%) rotate(-8deg)}30%{transform:translate(3%,-1%) rotate(3deg)}50%{transform:translate(-1%,1%) rotate(-1deg)}100%{transform:none}}
+.tir{position:relative;width:min(88vw,50vh);height:min(88vw,50vh);animation:approche 1.500s cubic-bezier(.4,0,.7,1) both,recule 0s 1.500s forwards;-webkit-mask-image:linear-gradient(#000 74%,transparent 98%);mask-image:linear-gradient(#000 74%,transparent 98%)}
+@keyframes approche{from{transform:scale(.94)}to{transform:scale(1.060)}}@keyframes recule{to{transform:none}}
 .tir>img,.arme,.arme img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.tir>img{animation:bondit .45s .1s cubic-bezier(.25,1.600,.5,1) backwards,part 0s .75s forwards}@keyframes bondit{from{transform:translateY(80vh) scale(.6,1.200)}}@keyframes part{to{visibility:hidden}}
-.arme{animation:arme .5s .75s cubic-bezier(.3,1.700,.5,1) backwards}@keyframes arme{0%{opacity:0;transform:translateY(16%) scale(.8)}1%{opacity:1}}
-.arme img{transform-origin:93% 64%;animation:zoome .55s .95s cubic-bezier(.5,0,.9,.6) backwards,tremble .08s .95s 7 alternate}
-@keyframes zoome{0%{scale:1}100%{scale:1.120}}@keyframes tremble{from{translate:-2px 1px}to{translate:2px -1px}}
-.fumee{position:absolute;left:90%;top:62%}
-.fumee i{position:absolute;width:30vmin;height:30vmin;margin:-15vmin;background:url(../images/fumee.webp) center/contain no-repeat;opacity:0;animation:fume 2.100s 1.500s cubic-bezier(.1,.75,.3,1) both}
-@keyframes fume{0%{opacity:0;transform:scale(.15)}1%{opacity:1}45%{opacity:1}100%{opacity:0;transform:translate(var(--a),var(--b)) scale(1.700) rotate(60deg)}}
-.fumee i:nth-child(1){--a:-34vmin;--b:-20vmin}.fumee i:nth-child(2){--a:-8vmin;--b:-40vmin}.fumee i:nth-child(3){--a:26vmin;--b:-22vmin}.fumee i:nth-child(4){--a:42vmin;--b:4vmin}.fumee i:nth-child(5){--a:20vmin;--b:26vmin}.fumee i:nth-child(6){--a:-16vmin;--b:28vmin}.fumee i:nth-child(7){--a:-44vmin;--b:8vmin}.fumee i:nth-child(8){--a:6vmin;--b:-10vmin}.fumee i:nth-child(9){--a:-20vmin;--b:-4vmin}
-.boum{--l:min(76vw,50vh);position:absolute;left:66%;top:58%;width:var(--l);height:var(--l);margin:calc(var(--l)*-.5) 0 0 calc(var(--l)*-.5);animation:boum 1.250s 1.500s cubic-bezier(.2,1.500,.4,1) both}
-.boum img{display:block;width:100%;height:100%}#flash .boum span{position:absolute;inset:0;display:grid;place-items:center;margin:0;max-width:none;color:var(--ink);font:400 min(10.500vw,7vh)/1 var(--display);transform:rotate(-7deg)}
-@keyframes boum{0%{opacity:0;transform:scale(.1) rotate(-20deg)}1%{opacity:1}22%{transform:scale(1.080) rotate(4deg)}78%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.150)}}
-.eclair{position:absolute;inset:0;background:#FFF6D8;opacity:0;animation:eclair .5s 1.500s both;z-index:3}@keyframes eclair{0%{opacity:0}4%,18%{opacity:1}100%{opacity:0}}
-.trou{position:absolute;z-index:0;width:var(--t);height:var(--t);border-radius:46% 54% 50% 50%/52% 48% 55% 45%;background:#050507;border:calc(var(--t)*.14) solid #D9D7E0;box-shadow:0 2px 4px #0008;animation:troue .16s 1.560s backwards}
-@keyframes troue{from{opacity:0;transform:scale(3)}}
-.trou:nth-of-type(1){--t:clamp(26px,6vmin,64px);left:9%;top:14%}.trou:nth-of-type(2){--t:clamp(18px,4vmin,44px);left:24%;top:7%}.trou:nth-of-type(3){--t:clamp(30px,7vmin,76px);right:8%;top:20%}.trou:nth-of-type(4){--t:clamp(20px,5vmin,52px);right:22%;top:8%}.trou:nth-of-type(5){--t:clamp(24px,6vmin,60px);left:6%;bottom:16%}.trou:nth-of-type(6){--t:clamp(18px,4vmin,46px);right:7%;bottom:12%}
-#flash.t-k .wd{margin-bottom:0;animation:tampon .4s .1s cubic-bezier(.3,1.600,.5,1) backwards,touche .5s 1.500s cubic-bezier(.3,1.400,.5,1) forwards}@keyframes touche{to{transform:rotate(9deg) translateY(4px)}}
+.tir>img{animation:part 0s .8s forwards}@keyframes part{to{visibility:hidden}}
+.arme{animation:arrive 0s .8s both}@keyframes arrive{from{visibility:hidden}to{visibility:visible}}
+.coup{position:absolute;inset:0;z-index:3;background:#000;visibility:hidden;animation:coup .45s 1.500s}@keyframes coup{0%,100%{visibility:visible}}
+#flash.t-k .wd{--h:-9em;margin-bottom:4px;-webkit-mask-image:radial-gradient(circle at calc(100% - .8em) 42%,transparent var(--h),#000 calc(var(--h) + 1px));mask-image:radial-gradient(circle at calc(100% - .8em) 42%,transparent var(--h),#000 calc(var(--h) + 1px));padding-inline:1.45em;animation:tampon .4s .1s cubic-bezier(.3,1.600,.5,1) backwards,troue 0s 1.500s forwards}
+@keyframes troue{to{--h:.33em;transform:rotate(5deg)}}
 #flash.t-k strong,#flash.t-k>span{position:relative;z-index:2;text-shadow:0 3px 0 #1B1730a0}#flash.t-k strong{animation:tampon .4s 2.500s cubic-bezier(.3,1.600,.5,1) backwards}#flash.t-k>span{animation:apparait .3s 2.750s backwards}@keyframes apparait{from{opacity:0}}
 @media(max-height:480px) and (orientation:landscape){.tir{width:52vh;height:52vh}#flash.t-k strong{font-size:26px;margin-top:4px}#flash.t-k .wd{font-size:20px}.eveil img{width:56px;height:56px}.eveil b{font-size:15px;max-width:none}.eveil{bottom:8px}}
-.tv .tir{width:min(88vw,58vh);height:min(88vw,58vh)}
+.tv .tir{width:min(88vw,62vh);height:min(88vw,62vh)}.tv #flash.t-k strong{font-size:min(9vw,10vh)}
 /* son mot de la fin */
 .fin .mot{display:flex;align-items:center;justify-content:center;gap:16px;max-width:100%}.fin .mot .mug{flex:none;width:64px;height:64px;background:var(--noir);border:var(--line)}.fin .mot .bulle{color:var(--ink);font-weight:700;font-size:17px;line-height:1.2;text-align:left;padding:9px 14px}
 .tv .fin h2{font-size:min(5.400vw,10vh);white-space:nowrap}.tv .fin .lineup>span>*{height:22vh}.tv .fin #dlg-in{gap:1.300vh;padding-top:2vh}.tv .fin .mot .mug{width:4em;height:4em}.tv .fin .mot .bulle{font-size:1.300em}
-@media(prefers-reduced-motion:reduce){.meme *,.eveil,#home-faces .vise>img,.tir,.tir *,.trou,.eclair,#flash.t-k *{animation:none!important}.tir>img,.fumee,.boum{display:none}}
+@media(prefers-reduced-motion:reduce){.meme *,.eveil,#home-faces .vise>img,.tir,.tir *,.coup,#flash.t-k *{animation:none!important}.tir>img{display:none}#flash.t-k .wd{--h:.33em}}

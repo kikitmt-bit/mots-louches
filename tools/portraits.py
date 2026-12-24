@@ -12,17 +12,15 @@ sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
 EQUIPES = {"rouge": 9, "bleu": 9, "touriste": 7}
 MEME = {"meme-1": ("vise", 900), "meme-dort": ("dort", 480), "meme-oeil": ("oeil", 480), "meme-gronde": ("gronde", 760)}
-DECOR = {"fumee": 320, "boum": 640}
-FOND = {"rouge": "#E5342B", "bleu": "#1F55D6", "touriste": "#EFE4CB", "meme": "#4A4852", "fumee": "#4A4852", "boum": "#4A4852"}
-TOUS = [*MEME, *DECOR, *(f"{k}-{i}" for k, n in EQUIPES.items() for i in range(1, n + 1))]
+FOND = {"rouge": "#E5342B", "bleu": "#1F55D6", "touriste": "#EFE4CB", "meme": "#4A4852"}
+TOUS = [*MEME, *(f"{k}-{i}" for k, n in EQUIPES.items() for i in range(1, n + 1))]
 
 class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript; charset=utf-8"}
     def log_message(self, *a): pass
 
 JS = """async ([nom, etat, taille, trait]) => { const M = await import('./moteur.js'); let s, m, c;
-  if (etat === 'decor') { const D = await import('./decor.js'); [s, m, c] = D.DECOR[nom](); }
-  else if (etat) { const D = await import('./meme.js'); [s, m] = D.meme(etat); c = etat === 'vise' ? D.CAM_ARME : D.CAM; }
+  if (etat) { const D = await import('./meme.js'); [s, m] = D.meme(etat); c = etat === 'vise' ? D.CAM_ARME : D.CAM; }
   else { const P = await import('./perso.js'), [k, i] = nom.split('-'); [s, m, c] = P.perso(P.CAST[k][i - 1], i - 1 + { rouge: 0, bleu: 9, touriste: 18 }[k]); }
   return M.photo(s, m, taille, c, trait); }"""
 
@@ -33,7 +31,7 @@ def atelier(noms):
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome", args=["--enable-gpu", "--ignore-gpu-blocklist"])
         for n in noms:
-            etat, taille = MEME.get(n) or (("decor", DECOR[n]) if n in DECOR else (None, 480))
+            etat, taille = MEME.get(n) or (None, 480)
             pg = b.new_page(); pg.goto(f"http://127.0.0.1:{srv.server_port}/tools/pate/vide.html"); u = pg.evaluate(JS, [n, etat, taille, 1 if taille > 600 else 1.4]); pg.close()
             im = Image.open(io.BytesIO(base64.b64decode(u.split(",")[1]))).convert("RGBA")
             assert im.getextrema()[3][1] > 200, f"{n} : image vide"

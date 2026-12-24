@@ -151,7 +151,7 @@ const HUMEUR = [["dort", "Mémé dort"], ["oeil", "Mémé ouvre un œil…"], ["
 const humeur = (s) => { const n = (s.log || []).reduce((a, l) => a + (l.hits || []).filter((h) => h.t !== l.team).length, 0); return s.last && s.last.t === "k" ? 3 : n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; };
 const memeImg = (n) => `<img src="images/meme-${HUMEUR[n][0]}.webp" alt="" draggable="false">`;
 const memePic = (n) => memeImg(n) + (n ? "" : "<i>z</i><i>z</i><i>z</i>");
-const tir = () => `<div class="tir">${memeImg(2)}<div class="arme">${memeImg(3)}</div><div class="fumee">${"<i></i>".repeat(9)}</div><b class="boum"><img src="images/boum.webp" alt=""><span>BOUM !</span></b></div>${"<i class='trou'></i>".repeat(6)}<i class="eclair"></i>`;
+const tir = () => `<div class="tir">${memeImg(2)}<div class="arme">${memeImg(3)}</div></div><i class="coup"></i>`; // au coup de feu, tout devient noir
 
 // Les états arrivent dans l'ordre. Avant de montrer une carte retournée, un court suspense : la carte tremble, tambour.
 function nextState() {
@@ -173,7 +173,7 @@ function flash(l, team, after, eveil) {
   if (show) {
     if (r) { f.style.setProperty("--x", r.left + r.width / 2 + "px"); f.style.setProperty("--y", r.top + r.height / 2 + "px"); }
     f.hidden = true; f.className = "t-" + t;
-    f.innerHTML = `<img class="sun" src="css/rayons.webp" alt=""><b class="wd">${esc(st.words[l.i])}</b>${t === "k" ? tir() : `<div class="big">${face(t, l.i)}</div>`}<strong>${t === "k" ? T.k : t === "n" ? "Un touriste" : T[t]}</strong><span>${sub}</span>${t !== "k" && eveil ? `<em class="eveil">${memeImg(eveil)}<b>${HUMEUR[eveil][1]}</b></em>` : ""}`;
+    f.innerHTML = `${t === "k" ? "" : `<img class="sun" src="css/rayons.webp" alt="">`}<b class="wd">${esc(st.words[l.i])}</b>${t === "k" ? tir() : `<div class="big">${face(t, l.i)}</div>`}<strong>${t === "k" ? T.k : t === "n" ? "Un touriste" : T[t]}</strong><span>${sub}</span>${t !== "k" && eveil ? `<em class="eveil">${memeImg(eveil)}<b>${HUMEUR[eveil][1]}</b></em>` : ""}`;
     void f.offsetWidth; f.hidden = false;
   }
   flashT = setTimeout(() => { f.hidden = true; if (st.phase === "end") endDialog(); else after && after(); }, FAST ? 250 : t === "k" ? 4600 : eveil ? 2500 : 1700);
