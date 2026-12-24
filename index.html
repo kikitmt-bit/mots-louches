@@ -30,7 +30,7 @@
   <form id="home-form" class="stack" novalidate>
     <div><label for="in-name" class="noname">Ton prénom</label>
     <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done" placeholder="Ton prénom"></div>
-    <button type="button" id="btn-create" class="btn">Créer une partie</button>
+    <button type="button" id="btn-create" class="btn">Créer une partie<small>un téléphone par joueur, 2 au moins</small></button>
     <p class="or">ou rejoins une partie</p>
     <div class="row" id="code-row">
       <div class="grow" id="code-cell"><input id="in-code" class="code" aria-label="Code de la partie" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE"></div>
@@ -38,7 +38,7 @@
     </div>
     <p id="home-msg" class="msg" role="alert"></p>
   </form>
-  <nav class="links"><button id="btn-rules" class="pill" data-do="rules">Règles</button><a id="btn-tele" class="pill">Télé, tablette</a><a id="btn-games" class="pill" href="https://kikitmt-bit.github.io/">Nos jeux</a></nav>
+  <nav class="links"><button id="btn-rules" class="pill" data-do="rules">Règles</button><button id="btn-tele" class="pill" data-do="tvhome">Télé (facultatif)</button><a id="btn-games" class="pill" href="https://kikitmt-bit.github.io/">Nos jeux</a></nav>
   <div id="home-faces" class="lineup"></div>
 </main>
 

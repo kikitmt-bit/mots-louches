@@ -239,7 +239,7 @@ function renderLobby() {
   $("#lobby-code").textContent = code;
   put("#qr", qrSvg(link(code), { dark: "#1B1730", light: "#FFFDF6", size: 124 }));
   put("#teams", teamHtml("r") + teamHtml("b"));
-  put("#tvlink", TELE ? "" : hasTv() ? `<b class="pill on">${icon("tv")}Télé connectée</b>` : `<button class="pill" data-do="tvhelp">${icon("tv")}Ajouter une télé ou une tablette</button>`);
+  put("#tvlink", TELE ? "" : hasTv() ? `<b class="pill on">${icon("tv")}Télé connectée</b>` : `<button class="pill" data-do="tvhelp">${icon("tv")}Télé ou tablette (facultatif)</button>`);
   const rest = people().filter((u) => !st.players[u]), x = E.teamOf(st, "x")[0], h = isBoss(), o = st.opts;
   const bots = Object.keys(st.bots || {}).length, missing = ["r", "b"].some((t) => !E.spyOf(st, t) || !E.opsOf(st, t).length);
   put("#benched", (x ? `<p class="duel">${who(x, "x")} <span>devine pour les deux équipes</span></p>` : "")
@@ -431,10 +431,14 @@ function menu() {
   ${TELE ? "" : `<button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>${hasTv() ? "" : `<button class="btn ghost" data-do="tvhelp">Ajouter une télé</button>`}`}
   ${isBoss() && playing() ? `<button class="btn ghost" data-do="lobby">Arrêter la manche</button>` : ""}<button class="btn ghost" data-do="quit">Quitter la partie</button></div>${hist()}`);
 }
+const TVGAIN = "<b>C'est facultatif.</b> Avec, il faut moins de téléphones : deux suffisent, un par équipe, pour les Cerveaux. Les autres jouent sur l'écran, où la grille s'affiche en grand avec les sons et la musique.";
+function tvhome() { // à l'accueil : à quoi sert la télé, avant de changer cet appareil en grand écran
+  dialog(`<h2>Une télé ou une tablette ?</h2><p>${TVGAIN}</p><p>Crée d'abord la partie sur ton téléphone. Puis, sur la télé, ouvre <b class="addr">${esc(tvAddress())}</b> et tape le code de la partie.</p>
+  <button class="btn" data-do="close">Compris</button><a class="btn ghost" href="?${LOCAL ? "local=tele&" : ""}tele">Cet appareil sera le plateau</a>`);
+}
 function tvhelp() {
-  dialog(`<h2>Sur grand écran</h2><p>Le plateau s'affiche en grand, avec les sons et la musique. Vos téléphones restent les manettes.</p>
+  dialog(`<h2>Sur grand écran</h2><p>${TVGAIN}</p>
   <ol><li>Sur la télé ou la tablette, ouvre le navigateur à l'adresse<br><b class="addr">${esc(tvAddress())}</b></li><li>Tape le code <b>${esc(code)}</b>.</li></ol>
-  <p>Sur une tablette, les Indics touchent directement les mots : seuls les deux Cerveaux ont besoin d'un téléphone.</p>
   <button class="btn" data-do="close">Compris</button><button class="btn ghost" data-do="betv">Cet appareil sera le plateau</button>`);
 }
 const RATE = ["", "Ouf, c'était moins une.", "Pas mal du tout.", "Du travail propre.", "De vrais professionnels.", "Le fantôme n'en revient pas.", "Vous lisez dans les pensées ?", "Légendaire.", "Trop beau. Montrez vos manches."];
@@ -483,7 +487,7 @@ function launch(rotate) {
 }
 function full() { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); }
 const DO = {
-  rules, menu, clues, tvhelp, share, quit, end: endDialog,
+  rules, menu, clues, tvhelp, tvhome, share, quit, end: endDialog,
   close: () => $("#dlg").close(),
   mute: () => { setMuted(!isMuted()); if (TELE) render(); else menu(); },
   music: () => { setMusic(!isMusic()); render(); },
@@ -563,7 +567,7 @@ $("#in-code").value = room;
 document.body.classList.toggle("tv", TELE); document.body.classList.toggle("fast", FAST);
 if (TELE) { $("#btn-create").textContent = "Nouvelle partie sur cet écran"; $("#btn-join").textContent = "Afficher"; $("#home .lead").textContent = "Le plateau s'affiche ici. Vos téléphones servent de manettes."; }
 else if (/^[A-Z]{4}$/.test(invite)) { document.body.classList.add("invited"); $("#home .lead").innerHTML = `On t'attend dans la partie <b>${invite}</b>.`; $("#btn-join").textContent = "Entrer dans la partie"; }
-if (!TELE) $("#btn-tele").href = `?${LOCAL ? "local=tele&" : ""}tele`; else $("#btn-tele").hidden = true;
+if (TELE) $("#btn-tele").hidden = true;
 preload();
 // lien d'invitation et prénom déjà connu, ou page rechargée : on entre directement
 if (/^[A-Z]{4}$/.test(invite) && (TELE || store.get("name"))) { enter(false); if (TELE) setTimeout(() => { $("#wake").hidden = isReady(); }, 1500); }

@@ -167,7 +167,7 @@ with sync_playwright() as p:
 
     if PART == "quatre":
         c = ctx(); a = player("Alice", None, c)
-        a.click("#btn-create"); assert "prénom" in a.inner_text("#home-msg")
+        assert "par joueur" in a.inner_text("#btn-create"); a.click("#btn-tele"); assert "facultatif" in a.inner_text("#dlg-in"), "la télé doit être annoncée facultative"; a.click("#dlg [data-do=close]"); a.click("#btn-create"); assert "prénom" in a.inner_text("#home-msg")
         vp = a.viewport_size
         for w, h in ((320, 568), (360, 640), (vp["width"], vp["height"])): # même avec le message d'erreur, rien ne déborde et Mémé se voit en entier
             a.set_viewport_size({"width": w, "height": h}); a.wait_for_timeout(1000)

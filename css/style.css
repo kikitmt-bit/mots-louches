@@ -37,7 +37,7 @@ fieldset{border:0;padding:0;min-width:0}
 input:not([type=checkbox]),textarea{width:100%;min-height:50px;padding:10px 14px;background:var(--paper);border:var(--line);border-radius:12px}
 .code{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,box-shadow .08s;min-height:52px;padding:9px 18px;margin-bottom:5px;border:var(--line);border-radius:14px;background:var(--ink);color:#fff;font-weight:700;font-size:18px;line-height:1.1;text-align:center;box-shadow:0 5px 0 #0B0918}
-.btn small{display:block;font-size:15px;font-weight:500}
+.btn small{display:block;font-size:15px;font-weight:500}#btn-create{flex-direction:column;gap:3px}a.btn{text-decoration:none}
 .btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #0B0918}
 .btn:disabled{cursor:default;background:#1B173024;color:#1B1730b8;border-color:transparent;box-shadow:none}
 .btn.ghost{background:var(--paper);color:var(--ink);box-shadow:0 5px 0 var(--ink)}
@@ -440,7 +440,7 @@ body[data-turn=r] .panel.r,body[data-turn=b] .panel.b{opacity:1;box-shadow:0 0 0
 #home-faces .vise{width:min(94cqw,97cqh,560px);flex:none;margin:0 0 -3cqh;position:relative;z-index:1;animation:surgit .7s .15s cubic-bezier(.3,1.500,.5,1) backwards;transform:translateX(calc(var(--vx,0)*-22px)) rotate(calc(var(--vx,0)*5deg));transform-origin:60% 100%;transition:transform .25s ease-out}
 #home-faces .vise>img{width:100%;height:auto;display:block;transform-origin:62% 100%;animation:vise 5s ease-in-out infinite}
 @keyframes vise{0%,100%{transform:rotate(-2deg)}22%,30%{transform:rotate(2.500deg) translateX(1%)}58%,66%{transform:rotate(-3deg) translateX(-2%)}80%{transform:rotate(1deg)}}
-@media(max-height:700px) and (orientation:portrait){body:not(.tv):not(.invited) #home .lead{display:none}body:not(.tv) #home{gap:9px;padding-top:max(8px,env(safe-area-inset-top))}body:not(.tv) #home h1{font-size:clamp(36px,13vw,84px)}}
+@media(max-height:700px) and (orientation:portrait){body:not(.tv) #btn-create{padding-block:3px;gap:0;min-height:52px}body:not(.tv) #btn-create small{font-size:14px}body:not(.tv):not(.invited) #home .lead{display:none}body:not(.tv) #home{gap:9px;padding-top:max(8px,env(safe-area-inset-top))}body:not(.tv) #home h1{font-size:clamp(36px,13vw,84px)}}
 @media(max-width:350px){#home .links{flex-wrap:nowrap;gap:5px}#home .links .pill{padding-inline:10px;font-size:14px;white-space:nowrap}#home .links svg{display:none}}
 @media(min-width:600px) and (orientation:portrait){body:not(.tv) #home{--pi:max(16px,calc(50vw - 270px));max-width:none;padding-inline:var(--pi)}body:not(.tv) #home-faces{margin-inline:calc(-1*var(--pi))}}
 @media(max-height:480px) and (orientation:landscape){body:not(.tv) #home h1{font-size:8vw}body:not(.tv) #home>*{z-index:1}body:not(.tv) #home-faces{display:flex;position:absolute;z-index:0;left:0;bottom:0;width:100vw;height:112px;min-height:0;margin:0;justify-content:flex-end;padding-right:18vw}}
