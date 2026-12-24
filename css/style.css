@@ -364,7 +364,7 @@ body[data-turn=r] .panel.r,body[data-turn=b] .panel.b{opacity:1;box-shadow:0 0 0
 .tv :focus-visible{outline:5px solid var(--ink);outline-offset:4px;box-shadow:0 0 0 5px #fff}
 .tv #home{max-width:none;padding-inline:3vw;text-align:center;align-items:center}
 .tv .or{font-size:.95em}.tv .btn small,.tv .tally small{font-size:.8em}.tv .tally .bdg{font-size:.8em}.tv .bas .btn{min-height:3.300em}.tv .bas{padding-inline:max(3vw,calc(50vw - 20em))}
-.tv #home-form{width:min(100%,34em)}
+.tv #home-form{width:min(100%,32em);font-size:1.25em}.tv #home #in-code{height:100%}
 .tv .small{font-size:1em}
 .tv #home h1 span{display:inline-block}
 .tv #home h1{font-size:min(11vw,14vh);white-space:nowrap}
@@ -372,7 +372,7 @@ body[data-turn=r] .panel.r,body[data-turn=b] .panel.b{opacity:1;box-shadow:0 0 0
 .tv #home .links{justify-content:center}
 .tv #home-faces{margin:auto -10vw calc(-1*max(16px,env(safe-area-inset-bottom)));width:100vw;max-width:none}
 .tv #home-faces span{width:auto;height:30vh;margin:0 -.6vh}.tv #home-faces span>*{height:100%;width:auto}.tv #home-faces span:nth-child(3){width:auto;height:36vh}
-.tv #home .lead{max-width:none;font-size:1.3em}
+.tv #home .lead{max-width:none;font-size:1.55em}.tv dialog .pg small,.tv dialog .small{font-size:1.05em}
 .tv .noname,.tv #in-name{display:none}
 .tv #g-top{justify-content:space-between;align-items:center;font-size:.95em}
 .tv #g-top .tools{display:flex;gap:.5em}
@@ -396,7 +396,7 @@ body[data-turn=r] .panel.r,body[data-turn=b] .panel.b{opacity:1;box-shadow:0 0 0
 .tv dialog h2{font-size:1.7em}
 .tv .prizes{grid-template-columns:1fr 1fr}
 .tv dialog.fin{width:100vw}.tv .fin #dlg-in{max-width:min(92vw,56em);padding-top:3vh;gap:1.800vh}.tv .fin h2{font-size:min(8vw,11vh)}.tv .fin .lineup>span{width:auto}.tv .fin .lineup>span>*{width:auto;height:27vh}.tv .fin .why{font-size:1.400em}.tv .fin .prizes{font-size:1.100em;padding:1em 1.400em;width:auto;min-width:60%}.tv .fin .tally span{font-size:1.500em}.tv .prizes .mug{width:2.800em;height:2.800em}
-.tv .demo{min-height:36vh}.tv .demo .lineup>*{width:14vh}.tv .demo .lineup.one>*{width:32vh}.tv .pg p{font-size:1.200em}.tv .mc{max-width:9em;min-height:4em}.tv .mc b{font-size:1.300em}.tv .mc span{height:12vh}.tv .mc em{font-size:1em}.tv .mc:has(em){margin-bottom:2.600em}.tv .talk .mug{width:14vh;height:14vh}.tv .talk .clueword{font-size:2em}
+.tv .demo{min-height:36vh}.tv .demo .lineup>*{width:14vh}.tv .demo .lineup.one>*{width:32vh}.tv .pg p{font-size:1.400em}.tv .mc{max-width:9em;min-height:4em}.tv .mc b{font-size:1.300em}.tv .mc span{height:12vh}.tv .mc em{font-size:1em}.tv .mc:has(em){margin-bottom:2.600em}.tv .talk .mug{width:14vh;height:14vh}.tv .talk .clueword{font-size:2em}
 .tv .mug{width:2.2em;height:2.2em}
 .tv #lobby .bar,.tv [data-do=share]{display:none}
 .tv #lobby{max-width:none;padding:3vh 3vw;display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,38fr) minmax(0,62fr);gap:2vh 3vw}
