@@ -473,18 +473,18 @@ body[data-turn=r] .panel.r,body[data-turn=b] .panel.b{opacity:1;box-shadow:0 0 0
 #flash.t-k{animation:fl2 4.600s both;background:var(--grain),var(--k)}
 @keyframes fl2{0%{clip-path:circle(0 at var(--x,50%) var(--y,50%))}8%,94%{clip-path:circle(150% at var(--x,50%) var(--y,50%))}100%{clip-path:circle(0 at 50% 50%)}}
 .tir{position:relative;width:min(88vw,50vh);height:min(88vw,50vh);animation:recul .7s 1.500s cubic-bezier(.2,.9,.3,1) both}
-@keyframes recul{0%{transform:none}14%{transform:translate(5%,5%) rotate(7deg) scale(.94)}30%{transform:translate(-3%,-1%) rotate(-3deg)}50%{transform:translate(1%,1%) rotate(1deg)}100%{transform:none}}
+@keyframes recul{0%{transform:none}14%{transform:translate(-9%,3%) rotate(-8deg)}30%{transform:translate(3%,-1%) rotate(3deg)}50%{transform:translate(-1%,1%) rotate(-1deg)}100%{transform:none}}
 .tir>img,.arme,.arme img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .tir>img{animation:bondit .45s .1s cubic-bezier(.25,1.600,.5,1) backwards,part 0s .75s forwards}@keyframes bondit{from{transform:translateY(80vh) scale(.6,1.200)}}@keyframes part{to{visibility:hidden}}
 .arme{animation:arme .5s .75s cubic-bezier(.3,1.700,.5,1) backwards}@keyframes arme{0%{opacity:0;transform:translateY(16%) scale(.8)}1%{opacity:1}}
-.arme img{transform-origin:59% 82%;animation:zoome .55s .95s cubic-bezier(.5,0,.9,.6) backwards,tremble .08s .95s 7 alternate}
-@keyframes zoome{0%{scale:1}100%{scale:1.350}}@keyframes tremble{from{translate:-2px 1px}to{translate:2px -1px}}
-.fumee{position:absolute;left:59%;top:82%}
+.arme img{transform-origin:93% 64%;animation:zoome .55s .95s cubic-bezier(.5,0,.9,.6) backwards,tremble .08s .95s 7 alternate}
+@keyframes zoome{0%{scale:1}100%{scale:1.120}}@keyframes tremble{from{translate:-2px 1px}to{translate:2px -1px}}
+.fumee{position:absolute;left:90%;top:62%}
 .fumee i{position:absolute;width:30vmin;height:30vmin;margin:-15vmin;background:url(../images/fumee.webp) center/contain no-repeat;opacity:0;animation:fume 2.100s 1.500s cubic-bezier(.1,.75,.3,1) both}
 @keyframes fume{0%{opacity:0;transform:scale(.15)}1%{opacity:1}45%{opacity:1}100%{opacity:0;transform:translate(var(--a),var(--b)) scale(1.700) rotate(60deg)}}
 .fumee i:nth-child(1){--a:-34vmin;--b:-20vmin}.fumee i:nth-child(2){--a:-8vmin;--b:-40vmin}.fumee i:nth-child(3){--a:26vmin;--b:-22vmin}.fumee i:nth-child(4){--a:42vmin;--b:4vmin}.fumee i:nth-child(5){--a:20vmin;--b:26vmin}.fumee i:nth-child(6){--a:-16vmin;--b:28vmin}.fumee i:nth-child(7){--a:-44vmin;--b:8vmin}.fumee i:nth-child(8){--a:6vmin;--b:-10vmin}.fumee i:nth-child(9){--a:-20vmin;--b:-4vmin}
-.boum{--l:min(92vw,58vh);position:absolute;left:55%;top:74%;width:var(--l);height:var(--l);margin:calc(var(--l)*-.5) 0 0 calc(var(--l)*-.5);animation:boum 1.250s 1.500s cubic-bezier(.2,1.500,.4,1) both}
-.boum img{display:block;width:100%;height:100%}#flash .boum span{position:absolute;inset:0;display:grid;place-items:center;margin:0;max-width:none;color:var(--ink);font:400 min(13vw,8vh)/1 var(--display);transform:rotate(-7deg)}
+.boum{--l:min(76vw,50vh);position:absolute;left:66%;top:58%;width:var(--l);height:var(--l);margin:calc(var(--l)*-.5) 0 0 calc(var(--l)*-.5);animation:boum 1.250s 1.500s cubic-bezier(.2,1.500,.4,1) both}
+.boum img{display:block;width:100%;height:100%}#flash .boum span{position:absolute;inset:0;display:grid;place-items:center;margin:0;max-width:none;color:var(--ink);font:400 min(10.500vw,7vh)/1 var(--display);transform:rotate(-7deg)}
 @keyframes boum{0%{opacity:0;transform:scale(.1) rotate(-20deg)}1%{opacity:1}22%{transform:scale(1.080) rotate(4deg)}78%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.150)}}
 .eclair{position:absolute;inset:0;background:#FFF6D8;opacity:0;animation:eclair .5s 1.500s both;z-index:3}@keyframes eclair{0%{opacity:0}4%,18%{opacity:1}100%{opacity:0}}
 .trou{position:absolute;z-index:0;width:var(--t);height:var(--t);border-radius:46% 54% 50% 50%/52% 48% 55% 45%;background:var(--ink);border:calc(var(--t)*.14) solid #EADCF8;box-shadow:0 2px 4px #1B173070;animation:troue .16s 1.560s backwards}

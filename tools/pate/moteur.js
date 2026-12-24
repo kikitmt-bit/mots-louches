@@ -34,7 +34,7 @@ void main(){
   vec2 uv=(gl_FragCoord.xy*2.-uRes)/uRes.y;
   vec3 ro=vec3(uCam.x,uCam.y,uCam.z);vec3 rd=normalize(vec3(uv*uCam.w,-uCam.z));
   float t=uCam.z-4.2,d=0.;bool ok=false;
-  for(int i=0;i<150;i++){d=map(ro+rd*t);if(d<.0012*1.){ok=true;break;}t+=d*.82;if(t>uCam.z+3.)break;}
+  for(int i=0;i<340;i++){d=map(ro+rd*t);if(d<.0012*1.){ok=true;break;}t+=d*.82;if(t>uCam.z+3.)break;}
   if(!ok&&d<.012)ok=true;
   if(!ok){o=vec4(0);return;}
   vec3 p=ro+rd*t;map(p);int m=int(gm+.5);

@@ -22,7 +22,7 @@ class H(http.server.SimpleHTTPRequestHandler):
 
 JS = """async ([nom, etat, taille]) => { const M = await import('./moteur.js'); let s, m, c;
   if (etat === 'decor') { const D = await import('./decor.js'); [s, m, c] = D.DECOR[nom](); }
-  else if (etat) { const D = await import('./meme.js'); [s, m] = D.meme(etat); c = D.CAM; }
+  else if (etat) { const D = await import('./meme.js'); [s, m] = D.meme(etat); c = etat === 'vise' ? D.CAM_ARME : D.CAM; }
   else { const P = await import('./perso.js'), [k, i] = nom.split('-'); [s, m, c] = P.perso(P.CAST[k][i - 1], i - 1 + { rouge: 0, bleu: 9, touriste: 18 }[k]); }
   return M.photo(s, m, taille, c, 2); }"""
 

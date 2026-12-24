@@ -1,4 +1,4 @@
-export const CAM = [0, -0.05, 9, 2.42];
+export const CAM = [0, -0.05, 9, 2.42], CAM_ARME = [0, -0.40, 9, 2.74];
 // Mémé Tromblon. etat : "vise" | "dort" | "oeil" | "gronde"
 const M = { peau: 0, cheveux: 1, oeil: 2, monture: 3, gilet: 4, col: 5, perle: 6, acier: 7, laiton: 8, bois: 9, noir: 10, sourcil: 11, rouge: 12, jaune: 13, bouton: 14, rose: 15, bleu: 16, silex: 17 };
 export const MATS = [["#EDB694", 0.22], ["#D9D4E2", 0.3], ["#FFFFFF", 0.9], ["#3A2350", 0.7], ["#1F9C93", 0.1], ["#FFF6E6", 0.12], ["#FFF9EE", 0.9], ["#5F6880", 0.6, 0.72], ["#F2B233", 0.7, 0.72], ["#B8652A", 0.55], ["#0E0A12", 0.3], ["#B9B4C4", 0.15], ["#E5342B", 0.6], ["#FFC72C", 0.6], ["#FFC72C", 0.6], ["#F28CB1", 0.5], ["#7CC6F2", 0.5], ["#D9CDB4", 0.35]];
@@ -9,10 +9,14 @@ export function meme(etat = "vise") {
   const sourc = { vise: [0.46, 0.70, 0.34, 0.50], dort: [0.60, 0.56, 0.60, 0.56], oeil: [0.52, 0.52, 0.60, 0.72], gronde: [0.36, 0.60, 0.36, 0.60] }[etat];
   const f = (x) => x.toFixed(4);
   return [`
-const vec3 GB=vec3(-.60,-.70,.80),GM=vec3(.34,-1.13,2.85);
+const vec3 GO=vec3(.06,-1.50,1.32);const float GA=.21;
 const float TILT=${v ? "-.13" : etat === "dort" ? ".16" : "0."};
-vec3 tete(vec3 p){vec3 q=p-vec3(${v ? "-.02,.34,0." : etat === "dort" ? ".05,.10,.06" : "0.,.17,0."});q.xy=rot(TILT)*q.xy;return q;}
-vec3 fusil(vec3 p){vec3 a=normalize(GM-GB),r=normalize(cross(vec3(0,1,0),a)),u=cross(a,r);p-=GB;return vec3(dot(p,r),dot(p,u),dot(p,a));}
+vec3 tete(vec3 p){vec3 q=p-vec3(${v ? "-.02,.13,.04" : etat === "dort" ? ".05,.10,.06" : "0.,.17,0."});q.xy=rot(TILT)*q.xy;return q;}
+vec3 fusil(vec3 p){p-=GO;float c=cos(GA),n=sin(GA);return vec3(c*p.x+n*p.y,-n*p.x+c*p.y,p.z);} // x le long du canon, y vers le haut, z vers nous
+float ext(float d2,float z,float h,float r){vec2 w=vec2(d2+r,abs(z)-h+r);return min(max(w.x,w.y),0.)+length(max(w,vec2(0.)))-r;}
+float c2(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-mix(ra,rb,h);}
+float poignet(vec3 p,vec3 a,vec3 b){vec3 n=normalize(b-a),u=normalize(cross(n,vec3(0,0,1))),v=cross(n,u);return cyl(p,a,b,.285,.085)+.016*cos(atan(dot(p-a,u),dot(p-a,v))*18.);}
+float doigt(vec3 h,vec3 A,vec3 B,vec3 C,vec3 D,float r){return smin(smin(cap(h,A,B,r),cone(h,B,C,r,r*.96),.03),cone(h,C,D,r*.96,r*.86),.03);}
 float oeilp(vec3 q,float s,float ouv,out float blanc){ // paupières (peau) et globe
   vec3 e=q-vec3(s*.37,.13,.74);float R=.235;blanc=length(e)-R;
   float coque=abs(length(e)-(R+.018))-.026;
@@ -66,53 +70,70 @@ float map(vec3 p){
     // boucles d'oreilles
     U(sph(s,vec3(.97,-.32,.0),.085),${id("perle")})
     U(sph(q,vec3(.50,-.50,.83),.032),${id("noir")})
-  } else d=min(d,length(q-vec3(0,.3,0))-2.3);
+  } else d=min(d,length(q-vec3(0,.3,0))-1.95);
   // ---- buste
   float co=ell(p,vec3(0,-2.75,-.15),vec3(1.62,1.42,.86));co=smin(co,ell(vec3(abs(p.x),p.yz),vec3(1.02,-2.05,-.1),vec3(.62,.55,.56)),.25);
   float mc=fract(p.x*10.5+.5)-.5,maille=.0085*cos(6.2832*(p.y*9.5+abs(mc)*1.2))-.008*cos(6.2832*mc);
   ${v ? `
-  float ma=smin(cone(p,vec3(-1.20,-1.85,0.),vec3(-1.62,-1.92,.95),.44,.34),cone(p,vec3(-1.62,-1.92,.95),vec3(-.86,-1.16,.72),.34,.25),.10);
-  float mb=smin(cone(p,vec3(1.20,-1.90,0.),vec3(1.55,-2.10,1.05),.44,.34),cone(p,vec3(1.55,-2.10,1.05),vec3(.06,-1.42,1.42),.33,.25),.10);
+  float ma=smin(cone(p,vec3(-1.22,-1.90,0.),vec3(-2.00,-2.35,.42),.44,.36),cone(p,vec3(-2.00,-2.35,.42),vec3(-1.22,-1.83,.86),.36,.23),.12);
+  float mb=smin(cone(p,vec3(1.22,-1.95,0.),vec3(1.95,-2.75,.40),.44,.37),cone(p,vec3(1.95,-2.75,.40),vec3(1.02,-1.95,.92),.37,.23),.12);
   co=smin(co,min(ma,mb),.12);` : ""}
   U((co+maille)*.8,${id("gilet")})
   float cl=ell(p,vec3(0,-1.36,.02),vec3(.80,.24,.74));cl=smax(cl,-ell(p,vec3(0,-1.10,.05),vec3(.58,.36,.56)),.04);cl+=.012*sin(atan(p.x,p.z)*30.);U(cl*.7,${id("col")})
   {float a=atan(p.x,p.z-.05);float k=6.2832/24.,i=floor(a/k);for(int j=0;j<2;j++){float w=(i+float(j))*k;vec3 b=vec3(sin(w)*.70,-1.37-.24*cos(w),.06+cos(w)*.78);U(length(p-b)-.088,${id("perle")})}}
   ${v ? "" : `{float y=p.y+2.05;float i=clamp(floor(y/-.33+.5),0.,1.);U(ell(p,vec3(0,-2.05-.33*i,.70+.05*i),vec3(.085,.085,.05)),${id("bouton")})}`}
   ${v ? `
-  // ---- le tromblon
-  vec3 g=fusil(p);float L=length(GM-GB),t=g.z,rr=length(g.xy);
-  if(length(p-(GB+GM)*.5)<2.1){
-    float ev=smoothstep(L-1.05,L,t);float R=.165-.02*clamp(t/L,0.,1.)+.40*ev*ev;
-    float ca=max(rr-R,max(t-L,-t-.12))*.62;
-    float ri=.10+.40*pow(smoothstep(L-.98,L+.02,t),1.7);ca=smax(ca,-max(rr-ri,-(t-.4))*.7,.02);
-    U(ca,${id("acier")})
-    U(length(vec2(rr-.545,(t-L)*.8))-.058,${id("acier")}) U(length(vec2(rr-.60,t-L+.02))-.022,${id("laiton")})
-    U(max(abs(rr-(R+.012))-.018,abs(t-(L-.70))-.035)*.7,${id("laiton")})
-    U(max(abs(rr-(R+.012))-.02,abs(t-.62)-.045)*.7,${id("laiton")})
-    U(cyl(g,vec3(0,0,-.16),vec3(0,0,.03),.185,.03),${id("laiton")})
-    // bois : fût, poignée, crosse
-    float fu=ell(vec3(g.x,g.y,t),vec3(0,-.10,.55),vec3(.285,.23,1.14));fu=smin(fu,cone(g,vec3(0,-.10,-.05),vec3(0,-.30,-.62),.17,.15),.12);fu=smin(fu,ell(g,vec3(0,-.52,-1.05),vec3(.17,.36,.42)),.18);
-    fu=smax(fu,-(rr-(ri+.03)),.01);fu=max(fu,t-(L-.46));U(fu,${id("bois")})
-    {vec3 g0=g;g=vec3(g.x+.02,g.y-.02,g.z)/1.32;float dg=d;d=1e5;float gg=gm;
-    // platine à silex : plaque, chien avec sa pierre, batterie
-    U(boite(g,vec3(-.195,-.02,.10),vec3(.035,.085,.34),.03),${id("acier")})
-    U(cone(g,vec3(-.22,.0,-.10),vec3(-.17,.27,-.16),.075,.060),${id("acier")})
-    U(min(boite(g,vec3(-.15,.30,-.05),vec3(.080,.028,.12),.02),boite(g,vec3(-.15,.425,-.07),vec3(.080,.026,.10),.02)),${id("acier")})
-    U(boite(g,vec3(-.15,.362,.0),vec3(.058,.036,.135),.012),${id("silex")})
-    U(min(cap(g,vec3(-.15,.43,-.08),vec3(-.15,.49,-.08),.026),torz(g,vec3(-.15,.545,-.08),.042,.018)),${id("laiton")})
-    U(sph(g,vec3(-.235,.02,-.10),.05),${id("laiton")})
-    float ba=boite(vec3(g.x,g.y,g.z-.25*(g.y-.2)),vec3(-.13,.21,.27),vec3(.085,.11,.026),.02);U(ba,${id("laiton")}) U(cap(g,vec3(-.17,.09,.10),vec3(-.13,.10,.34),.045),${id("acier")})
-        d*=1.32;if(dg<d){d=dg;gm=gg;}g=g0;}
-  } else d=min(d,length(p-(GB+GM)*.5)-1.8);
-  // ---- les mains
-  {vec3 h=g;float t0=.80;float pa=ell(h,vec3(.12,-.36,t0),vec3(.29,.19,.31));
-   for(int i=0;i<4;i++){float z=t0+.26-.165*float(i);vec3 A=vec3(.17,-.38,z),B=vec3(-.25,-.29,z+.01),C=vec3(-.215,.05,z-.01);pa=smin(pa,cap(h,A,B,.090),.05);pa=smin(pa,cone(h,B,C,.090,.076),.03);U(ell(h,C+vec3(-.052,.022,0.),vec3(.036,.062,.050)),${id("rouge")})}
-   pa=smin(pa,cone(h,vec3(.27,-.30,t0-.02),vec3(.235,.13,t0+.10),.12,.085),.08);
-   U(pa,${id("peau")})}
-  {vec3 h=g;float pa=ell(h,vec3(-.17,-.32,-.36),vec3(.16,.21,.22));
-   for(int i=0;i<3;i++){float y=-.20-.125*float(i);float z=-.22-.05*float(i);vec3 A=vec3(-.20,y,z-.12),B=vec3(-.22,y,z+.12),C=vec3(.06,y-.02,z+.17);pa=smin(pa,cap(h,A,B,.075),.05);pa=smin(pa,cap(h,B,C,.070),.03);}
-   pa=smin(pa,cone(h,vec3(-.16,-.14,-.38),vec3(.10,.10,-.30),.085,.07),.06);
-   U(pa,${id("peau")})}
+  // ---- le tromblon, de profil
+  vec3 g=fusil(p);
+  if(length(g*vec3(1.,1.35,1.2))<2.75){
+    float t=g.x,ev=smoothstep(.70,1.86,t),R=.180-.030*clamp((t+.45)/1.2,0.,1.)+.40*pow(ev,1.7);
+    vec2 w=vec2(g.y-.05,g.z);float rr=length(w),oc=max(max(abs(w.x),abs(w.y)),(abs(w.x)+abs(w.y))*.7071);
+    float ca=max(mix(oc,rr,smoothstep(.10,.16,t))-R,max(t-1.88,-t-.48));ca=smax(ca,-max(rr-R+.07,1.3-t),.02);U(ca*.62,${id("acier")})
+    U(length(vec2(rr-.565,t-1.87))-.062,${id("laiton")})
+    U(max(abs(rr-R)-.030,abs(t-.13)-.035)*.7,${id("laiton")}) U(max(abs(rr-R)-.026,abs(t-1.10)-.030)*.6,${id("laiton")}) U(max(abs(rr-R)-.022,abs(t-1.20)-.014)*.6,${id("laiton")})
+    // bois : crosse, poignée, fût
+    vec2 k=g.xy;
+    float cr=c2(k,vec2(-.30,-.10),vec2(-1.02,-.19),.170,.135);cr=smin(cr,c2(k,vec2(-1.08,-.22),vec2(-1.95,-.42),.13,.325),.10);
+    float ep=.165+.03*smoothstep(-1.1,-1.9,t);
+    float bo=max(ext(cr,g.z,ep,.12),-t-1.80);
+    float fu=ext(c2(k,vec2(-.40,-.12),vec2(.92,-.10),.165,.145),g.z,.195,.13);
+    bo=smin(bo,fu,.06);bo=smax(bo,-(rr-R-.004),.012);U(bo*.9,${id("bois")})
+    U(max(ext(cr-.025,g.z,ep+.025,.13),max(t+1.77,-t-1.86))*.9,${id("laiton")})   // plaque de couche
+    U(smax(max(ext(c2(k,vec2(-.40,-.12),vec2(.92,-.10),.183,.163),g.z,.212,.14),.90-t),-(rr-R-.004),.012)*.9,${id("laiton")}) // embout du fût
+    U(cap(g,vec3(.9,-.235,0.),vec3(1.30,-.235,0.),.034),${id("bois")}) U(sph(g,vec3(1.31,-.235,0.),.050),${id("laiton")})
+    // pontet et détente
+    {vec2 e=k-vec2(-.46,-.335);float a=length(e/vec2(.235,.150));float an=(a-1.)*.150;U(ext(max(abs(an)-.024,e.y-.05),g.z,.055,.02)*.7,${id("laiton")})
+     U(ext(c2(k,vec2(-.44,-.24),vec2(-.47,-.40),.034,.022),g.z,.03,.02),${id("acier")})}
+    // platine à silex
+    U(ext(min(c2(k,vec2(-.52,-.03),vec2(.06,.0),.075,.105),c2(k,vec2(-.62,-.05),vec2(-.50,-.03),.03,.07)),g.z-.20,.035,.025),${id("acier")})
+    U(sph(g,vec3(-.10,-.02,.23),.030),${id("laiton")}) U(sph(g,vec3(.08,.0,.23),.026),${id("laiton")})
+    {float z=g.z-.29;
+     float ch=smin(c2(k,vec2(-.30,.0),vec2(-.43,.24),.095,.070),c2(k,vec2(-.43,.24),vec2(-.33,.42),.070,.075),.06);ch=smin(ch,c2(k,vec2(-.43,.30),vec2(-.56,.40),.045,.030),.05);
+     U(ext(ch,z,.060,.035),${id("acier")}) U(sph(g,vec3(-.30,.0,.35),.050),${id("laiton")})
+     vec2 m=k-vec2(-.24,.46);m=rot(-.10)*m;
+     U(ext(max(abs(m.x)-.150,abs(m.y+.055)-.038),z,.095,.03),${id("acier")}) U(ext(max(abs(m.x+.02)-.130,abs(m.y-.095)-.034),z,.090,.03),${id("acier")})
+     U(ext(max(abs(m.x-.06)-.150,abs(m.y-.020)-.048),z,.075,.015),${id("silex")})
+     U(ext(c2(m,vec2(-.03,.09),vec2(-.03,.17),.034,.030),z,.034,.02),${id("laiton")}) U(sph(vec3(m,z),vec3(-.03,.205,0.),.055),${id("laiton")})
+     float ba=smin(c2(k,vec2(.07,.13),vec2(.13,.30),.050,.045),c2(k,vec2(.13,.30),vec2(.15,.42),.045,.040),.05);U(ext(ba,z,.095,.03),${id("acier")})
+     U(ext(max(abs(k.x-.07)-.13,abs(k.y-.085)-.040),z,.080,.03),${id("laiton")})}
+    // ---- main sur la poignée : elle passe par-dessus, l'index descend vers la détente
+    {float m=ell(g,vec3(-.93,.02,-.17),vec3(.31,.150,.24));m=smin(m,cone(g,vec3(-.98,.02,-.22),vec3(-1.20,.0,-.52),.15,.17),.10);
+     vec3 T=vec3(0);
+     for(int i=0;i<3;i++){float x=-.86-.155*float(i),y=-.155-.03*float(i),l=i==2?.05:0.;vec3 D=vec3(x+.03,y-.085+l,.262);
+       m=smin(m,doigt(g,vec3(x,y+.20,-.08),vec3(x,y+.215,.11),vec3(x+.015,y+.09,.255),D,.080),.018);
+       U(ell(g,D+vec3(.004,-.018,.070),vec3(.046,.060,.026)),${id("rouge")})}
+     vec3 D=vec3(-.50,-.330,.215);m=smin(m,doigt(g,vec3(-.72,.06,-.05),vec3(-.70,.085,.11),vec3(-.63,-.10,.265),D,.080),.018);
+     U(ell(g,D+vec3(.012,-.012,.066),vec3(.044,.058,.026)),${id("rouge")})
+     U(m*.92,${id("peau")})}
+    // ---- main sous le fût : les doigts remontent devant
+    {float m=ell(g,vec3(.52,-.32,-.12),vec3(.34,.13,.25));m=smin(m,cone(g,vec3(.62,-.40,-.20),vec3(.90,-.55,-.44),.15,.17),.10);
+     for(int i=0;i<4;i++){float x=.27+.160*float(i),l=i==0?-.03:(i==3?-.06:.03);vec3 D=vec3(x+.05,.075+l,.255);
+       m=smin(m,doigt(g,vec3(x,-.33,-.05),vec3(x,-.335,.17),vec3(x+.02,-.13,.275),D,.080),.018);
+       U(ell(g,D+vec3(.0,.022,.068),vec3(.046,.060,.026)),${id("rouge")})}
+     m=smin(m,cone(g,vec3(.86,-.26,-.22),vec3(.92,.02,-.235),.095,.075),.05);
+     U(m*.92,${id("peau")})}
+    U(min(poignet(p,vec3(-1.36,-1.92,.78),vec3(-1.13,-1.77,.91)),poignet(p,vec3(1.13,-2.05,.86),vec3(.90,-1.85,.99)))*.75,${id("gilet")})
+  } else d=min(d,(length(g*vec3(1.,1.35,1.2))-2.15)*.7);
   ` : ""}
   return d;}
 void peinture(int m,vec3 p,vec3 n,inout vec3 c,inout float bri,inout float met){
@@ -130,8 +151,7 @@ void peinture(int m,vec3 p,vec3 n,inout vec3 c,inout float bri,inout float met){
     float ir=${v ? ".40" : ".44"};c=mix(c,mix(vec3(.05,.30,.36),vec3(.10,.52,.55),smoothstep(.15,.40,a)),smoothstep(ir+.02,ir-.02,a));c=mix(c,vec3(.01,.02,.03),smoothstep(ir+.03,ir,a)*smoothstep(ir-.07,ir-.03,a));c=mix(c,vec3(.003),smoothstep(${v ? ".19,.17" : ".25,.23"},a));
     vec3 k=normalize(g+vec3(-.17,.20,0.));c=mix(c,vec3(1.6),smoothstep(.12,.09,acos(clamp(dot(e,k),-1.,1.))));}
   if(m==${M.gilet}){c=mix(c,c*.55,.5*smoothstep(.02,.0,abs(p.x)-.012)*step(.3,p.z)*step(p.y,-1.5));}
-  ${v ? `if(m==${M.acier}){vec3 g=fusil(p);float L=length(GM-GB),rr=length(g.xy);float ri=.10+.40*pow(smoothstep(L-.98,L+.02,g.z),1.7);if(rr<ri+.018&&g.z>.35&&g.z<L-.004){float k=smoothstep(L-.90,L,g.z);met=.5;c=mix(vec3(.0),vec3(.20,.21,.28),smoothstep(.12,1.,k));bri=.3;}}
-  if(m==${M.bois}){vec3 g=fusil(p);float w=sin(g.z*7.+2.5*bruit(vec3(g.xy*9.,g.z*2.))*3.);c=mix(c,c*.62,.55*smoothstep(.1,.9,w));}` : ""}
+  ${v ? `if(m==${M.bois}){vec3 g=fusil(p);float w=sin(g.y*34.+g.x*3.+5.*bruit(vec3(g.x*2.2,g.y*5.,g.z*4.)));c=mix(c,c*.60,.50*smoothstep(.2,.95,w));}` : ""}
 }
 void verres(vec3 ro,vec3 rd,float t,inout vec3 k){
   for(int i=0;i<2;i++){float sg=i==0?-1.:1.;
