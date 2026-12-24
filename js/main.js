@@ -12,7 +12,7 @@ const params = new URLSearchParams(location.search), LOCAL = params.get("local")
 const TELE = params.has("tele"), FAST = params.has("rapide"); // TELE : cet écran est le plateau commun (télé ou tablette)
 const PRE = LOCAL ? `ml_${LOCAL}_` : "ml_";
 const store = { get(k) { try { return localStorage.getItem(PRE + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(PRE + k) : localStorage.setItem(PRE + k, v); } catch {} } };
-const T = { r: "Moustaches", b: "Binocles", n: "Touriste", k: "Mémé Gâchette" };
+const T = { r: "Moustaches", b: "Binocles", n: "Touriste", k: "Mémé Tromblon" };
 const safe = (t) => (T[t] ? t : "");
 
 let net = null, host = null, ready = null;
@@ -146,6 +146,13 @@ const LINES = {
 };
 let flashT, holding = false, queue = [], susp = null;
 
+// Mémé dort entre les deux équipes. À chaque erreur (visible de tous), son sommeil est plus léger : c'est du décor, seul son mot la fait tirer.
+const HUMEUR = [["dort", "Mémé dort"], ["oeil", "Mémé ouvre un œil…"], ["gronde", "Mémé est réveillée, et de mauvais poil !"], ["1", "Mémé sort le tromblon !"]];
+const humeur = (s) => { const n = (s.log || []).reduce((a, l) => a + (l.hits || []).filter((h) => h.t !== l.team).length, 0); return s.last && s.last.t === "k" ? 3 : n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; };
+const memeImg = (n) => `<img src="images/meme-${HUMEUR[n][0]}.webp" alt="" draggable="false">`;
+const memePic = (n) => memeImg(n) + (n ? "" : "<i>z</i><i>z</i><i>z</i>");
+const tir = () => `<div class="tir">${memeImg(2)}<div class="arme">${memeImg(3)}</div><div class="fumee">${"<i></i>".repeat(9)}</div><b class="boum"><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M100 4l16 28 32-20-4 32 44-6-26 28 34 16-38 8 18 30-38-10-4 32-26-24-22 28-10-32-36 14 12-32-46 0 32-22L2 56l42-4-14-34 38 16z" fill="#FFC72C" stroke="#1B1730" stroke-width="6" stroke-linejoin="round"/></svg><span>BOUM !</span></b></div>${"<i class='trou'></i>".repeat(6)}<i class="eclair"></i>`;
+
 // Les états arrivent dans l'ordre. Avant de montrer une carte retournée, un court suspense : la carte tremble, tambour.
 function nextState() {
   const s = queue.shift(); if (!s) return;
@@ -155,21 +162,22 @@ function nextState() {
   holding = true; susp = l.i; sel = null; render(); sfx("drum"); setTimeout(go, 850);
 }
 
-function flash(l, team, after) {
+function flash(l, team, after, eveil) {
   const t = safe(l.t), f = $("#flash"), el = $("#grid").children[l.i], r = el && el.getBoundingClientRect();
   const pick = (a) => a[l.tn % a.length], ok = l.by && t === team, cur = st.log[st.log.length - 1];
   const sub = !l.by ? (l.why === "bonus" ? "Un mot recouvert, c'est cadeau." : "L'équipe fantôme a trouvé un mot.") : t === "k" ? "Elle s'est réveillée. C'est perdu !" : t === "n" ? pick(LINES.n) : ok ? pick(LINES.ok) : pick(LINES.wrong);
   sfx(t === "k" ? "meme" : t === "n" ? "meh" : ok ? "good" : l.by ? "bad" : "flip", ok && cur ? cur.hits.filter((h) => h.t === team).length - 1 : 0);
-  buzz(t === "k" ? [200, 80, 200, 80, 400] : ok ? 40 : [80, 60, 80]);
+  buzz(t === "k" ? [40, 700, 40, 180, 40, 500, 700] : ok ? 40 : [80, 60, 80]);
   clearTimeout(flashT);
   const show = TELE || !hasTv(); // avec une télé, tout le monde regarde la télé
   if (show) {
     if (r) { f.style.setProperty("--x", r.left + r.width / 2 + "px"); f.style.setProperty("--y", r.top + r.height / 2 + "px"); }
     f.hidden = true; f.className = "t-" + t;
-    f.innerHTML = `<img class="sun" src="css/rayons.webp" alt=""><b class="wd">${esc(st.words[l.i])}</b><div class="big">${face(t, l.i)}</div><strong>${t === "k" ? T.k : t === "n" ? "Un touriste" : T[t]}</strong><span>${sub}</span>`;
+    f.innerHTML = `<img class="sun" src="css/rayons.webp" alt=""><b class="wd">${esc(st.words[l.i])}</b>${t === "k" ? tir() : `<div class="big">${face(t, l.i)}</div>`}<strong>${t === "k" ? T.k : t === "n" ? "Un touriste" : T[t]}</strong><span>${sub}</span>${t !== "k" && eveil ? `<em class="eveil">${memeImg(eveil)}<b>${HUMEUR[eveil][1]}</b></em>` : ""}`;
     void f.offsetWidth; f.hidden = false;
   }
-  flashT = setTimeout(() => { f.hidden = true; if (st.phase === "end") endDialog(); else after && after(); }, FAST ? 250 : t === "k" ? 3200 : 1700);
+  flashT = setTimeout(() => { f.hidden = true; if (st.phase === "end") endDialog(); else after && after(); }, FAST ? 250 : t === "k" ? 4600 : eveil ? 2500 : 1700);
+  f.classList.toggle("lent", !!eveil && t !== "k");
 }
 
 function onState(p) {
@@ -183,7 +191,7 @@ function onState(p) {
   render(); sitDown();
   const team = T[safe(st.turn)], swap = p && !newRound && playing() && p.turn !== st.turn;
   const call = () => { if (aim || canCover()) { play("mine"); buzz(120); } else sfx("turn"); announce(aim ? "À toi !" : `Au tour des ${team}`, aim ? "Trouve un indice" : "", safe(st.turn), heads(safe(st.turn))); };
-  if (flipped) flash(st.last, p.turn, swap ? call : null);
+  if (flipped) flash(st.last, p.turn, swap ? call : null, humeur(st) > humeur(p) ? humeur(st) : 0);
   else if (st.phase === "end" && endSeen !== st.gid && $("#flash").hidden) endDialog();
   else if (newRound) {
     const me = mine();
@@ -259,8 +267,9 @@ function renderGame() {
   document.body.dataset.turn = safe(turnName());
   const role = over ? ["Partie finie", ""] : !p.team ? ["Tu regardes", ""] : p.team === "x" ? ["Indic", "des deux équipes"] : [p.role === "spy" ? "Cerveau" : "Indic", T[p.team]];
   const sc = (t) => `<div class="score ${t} ${!over && turn === t ? "on" : ""}" role="img" aria-label="${T[t]} : ${+st.left[t]} mots restants">${badge(t)}${+st.left[t]}</div>`;
-  put("#g-top", TELE ? `<span>Pour rejoindre : <b>${esc(code)}</b></span><span class="tools">${[["music", isMusic() ? "Couper la musique" : "Remettre la musique", isMusic() ? "music" : "nomusic"], ["mute", isMuted() ? "Remettre le son" : "Couper le son", isMuted() ? "mute" : "sound"], ["full", "Plein écran", "full"], ["menu", "Menu", "menu"]].map(([d, l, i]) => `<button class="ico" data-do="${d}" aria-label="${l}" title="${l}">${icon(i)}</button>`).join("")}</span>`
-    : `${sc("r")}<div id="g-mid"><b>${role[0]}</b><span>${role[1]}</span></div>${sc("b")}<button class="ico" data-do="menu" aria-label="Menu">${icon("menu")}</button>`);
+  put("#g-top", TELE ? `<span>Pour rejoindre : <b>${esc(code)}</b></span><div class="meme n${humeur(st)}">${memePic(humeur(st))}</div><span class="tools">${[["music", isMusic() ? "Couper la musique" : "Remettre la musique", isMusic() ? "music" : "nomusic"], ["mute", isMuted() ? "Remettre le son" : "Couper le son", isMuted() ? "mute" : "sound"], ["full", "Plein écran", "full"], ["menu", "Menu", "menu"]].map(([d, l, i]) => `<button class="ico" data-do="${d}" aria-label="${l}" title="${l}">${icon(i)}</button>`).join("")}</span>`
+    : `${sc("r")}<div class="meme n${humeur(st)}" role="img" aria-label="${HUMEUR[humeur(st)][1]}">${memePic(humeur(st))}</div><div id="g-mid"><b>${role[0]}</b><span>${role[1]}</span></div>${sc("b")}<button class="ico" data-do="menu" aria-label="Menu">${icon("menu")}</button>`);
+  put("#dodo", memePic(humeur(st)));
   const spy = E.spyOf(st, turn);
   put("#g-clue", over ? `<span class="say">${st.win === st.ghost ? "L'équipe fantôme gagne" : `Les ${T[safe(st.win)]} gagnent`}</span>`
     : st.phase === "cover" ? `<span class="say">${canCover() ? (st.cover === st.ghost ? "L'équipe fantôme joue" : "Indice refusé : c'est cadeau") : st.cover === st.ghost ? `${name(spy)} fait jouer l'équipe fantôme` : `${name(spy)} recouvre un mot`}</span>`
@@ -354,7 +363,7 @@ function drawBar() {
     if (st.tried) h += `<button class="btn ghost" data-do="pass">On s'arrête là</button>`;
     h += hurry;
   } else if (absent) h = `<span class="grow">Votre Cerveau est absent.</span><button class="btn" data-do="takespy">Prendre sa place</button>`;
-  else if (TELE) h = `<span class="grow">${st.phase === "clue" ? "Chut, ça réfléchit… et Mémé dort." : "Un instant…"}</span>${hurry}`;
+  else if (TELE) h = `<span class="grow">${st.phase === "clue" ? ["Chut, ça réfléchit… et Mémé dort.", "Chut… Mémé a déjà un œil ouvert.", "Chut… Mémé ne dort plus.", "Plus un geste, Mémé vise."][humeur(st)] : "Un instant…"}</span>${hurry}`;
   else if (!p.team) h = E.teamOf(st, "x").length ? "<span>Duel en cours. Tu joueras à la prochaine !</span>" : ["r", "b"].filter((t) => t !== st.ghost).map((t) => `<button class="btn ghost" data-seat="${t}:op">Aider les ${T[t]}</button>`).join("");
   else {
     wait = st.phase === "guess" ? (myTurn() ? "Ton équipe cherche. Reste de marbre." : `Les ${T[turn]} cherchent…`) : myTurn() ? `${name(E.spyOf(st, turn))} réfléchit…` : `C'est aux ${T[turn]} de jouer`;
@@ -399,7 +408,7 @@ function rules(k = 0) {
     ["Touchez, retournez", `<div class="demo"><div class="mcs">${mc("Plage", "r", "À vous&nbsp;: continuez", 1)}${mc("Pont", "n", "À personne&nbsp;: c'est fini", 1)}${mc("Zoo", "b", "En face&nbsp;: cadeau&nbsp;!", 1)}</div></div>`,
       `<b>Les Indics</b> discutent, touchent un mot, puis le retournent. Tant que c'est bon, vous continuez, jusqu'à <b>un essai de plus</b> que le chiffre. Sinon, c'est à l'autre équipe.`],
     ["Ne réveillez pas Mémé", `<div class="demo night"><div class="lineup one">${face("k")}</div></div>`,
-      `Un seul mot sur les 25 réveille <b>Mémé Gâchette</b>. L'équipe qui le retourne a perdu, tout de suite.`],
+      `Un seul mot sur les 25 fait tirer <b>Mémé Tromblon</b>. L'équipe qui le retourne a perdu, tout de suite.<br><small>Les autres erreurs troublent juste son sommeil.</small>`],
   ];
   k = Math.max(0, Math.min(pages.length - 1, k)); const [t, d, x] = pages[k], last = k === pages.length - 1;
   dialog(`<div class="pg">${d}<h2>${t}</h2><p>${x}</p></div>
@@ -433,6 +442,15 @@ const PRIZE = {
   meme: (a) => ["A réveillé Mémé", ""], cerveau: (a) => ["Cerveau en or", `${a.n} mots avec « ${esc(a.w)} »`], flair: (a) => ["Meilleur flair", `${a.n} bons mots`],
   double: (a) => ["Agent double", `${a.n} mots offerts en face`], guide: (a) => ["Guide touristique", `${a.n} touristes trouvés`],
 };
+// Mémé a toujours le dernier mot
+function motDeMeme(w, lost) {
+  const o = E.other(w), reste = +st.left[o], n = [...String(st.gid)].reduce((a, c) => a + c.charCodeAt(0), 0), un = (a) => a[n % a.length];
+  if (st.why === "meme") return un(["Qui a touché à mon mot ?", "On ne réveille pas une dame à cette heure-ci.", "Je vous avais prévenus.", "La prochaine fois, je vise."]);
+  if (lost) return "Battus par un fantôme. À mon âge, on aura tout vu.";
+  if (reste === 1) return un([`À un mot près, les ${T[o]}. J'en ai renversé ma tisane.`, `Un mot, les ${T[o]}. Il vous manquait un mot.`]);
+  if (reste >= 5) return un([`Les ${T[o]} ? Même mon chat joue mieux.`, `Encore ${reste} mots, les ${T[o]} ? Je me recouche.`]);
+  return un(["J'ai dormi comme un bébé. Vous avez fini ?", `Bravo les ${T[w]}. Les autres, à la vaisselle.`, "Pas un coup de feu. Je m'ennuie."]);
+}
 function endDialog() {
   const first = endSeen !== st.gid; endSeen = st.gid;
   const w = safe(st.win), lost = w === st.ghost, x = E.teamOf(st, "x")[0], left = st.ghost && !lost ? +st.left[st.ghost] : 0;
@@ -440,7 +458,8 @@ function endDialog() {
   const wait = people().filter((u) => !st.players[u]);
   dialog(`<img class="sun" src="css/rayons.webp" alt=""><div class="lineup">${(lost ? [face("k")] : E.teamOf(st, w).slice(0, 4).map((u) => pic(u, w)).concat(x ? [face("n", 1)] : [])).map((f, i) => `<span style="--i:${i}">${f}</span>`).join("")}</div>
   <h2>${lost ? "L'équipe fantôme gagne" : `Les ${T[w]} gagnent !`}</h2>
-  <p class="why">${st.why === "meme" ? `Les ${T[E.other(w)]} ont réveillé Mémé Gâchette.` : lost ? "Elle a trouvé tous ses mots avant vous." : left ? `<b>Score : ${left} sur 8.</b> ${RATE[left]}` : x ? `${name(E.spyOf(st, w))} gagne avec ${name(x)}.` : "Tous leurs mots sont trouvés."}</p>
+  <p class="why">${st.why === "meme" ? `Les ${T[E.other(w)]} ont réveillé Mémé.` : lost ? "Elle a trouvé tous ses mots avant vous." : left ? `<b>Score : ${left} sur 8.</b> ${RATE[left]}` : x ? `${name(E.spyOf(st, w))} gagne avec ${name(x)}.` : "Tous leurs mots sont trouvés."}</p>
+  <div class="mot"><span class="mug">${memeImg(st.why === "meme" ? 3 : 2)}</span><span class="bulle">${motDeMeme(w, lost)}</span></div>
   <div class="tally"><span class="r">${badge("r")}${+st.score.r}</span><small>manches<br>gagnées</small><span class="b">${badge("b")}${+st.score.b}</span></div>
   ${prizes ? `<ul class="prizes">${prizes}</ul>` : ""}
   ${wait.length ? `<p>${wait.map(name).join(", ")} ${wait.length > 1 ? "attendent" : "attend"} une place : passez par « Équipes ».</p>` : ""}
@@ -452,7 +471,7 @@ function endDialog() {
 async function share() {
   const url = link(code);
   try {
-    if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "Mots Louches", text: `Viens jouer à Mots Louches ! Code : ${code}`, url });
+    if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "Mémé Tromblon", text: `Viens jouer à Mémé Tromblon ! Code : ${code}`, url });
     else { await navigator.clipboard.writeText(url); toast("Lien copié. Envoie-le à tes amis."); }
   } catch (e) { if (e.name !== "AbortError") dialog(`<h2>Le lien de la partie</h2><input class="copy" readonly value="${esc(url)}" aria-label="Lien de la partie"><button class="btn" data-do="close">Fermer</button>`); }
 }
@@ -533,7 +552,9 @@ document.addEventListener("submit", (e) => {
 $("#btn-create").onclick = () => enter(true);
 
 // ---------- démarrage ----------
-$("#home-faces").innerHTML = [face("r", 0), face("b", 1), face("k"), face("n", 0), face("r", 1)].map((f, i) => `<span style="--i:${i}">${f}</span>`).join("");
+$("#home-faces").innerHTML = `<span class="vise">${memeImg(3)}</span>`;
+// à l'accueil, son tromblon suit le doigt ou la souris
+addEventListener("pointermove", (e) => { if (!$("#home").hidden) $("#home-faces").style.setProperty("--vx", (e.clientX / innerWidth - 0.5).toFixed(3)); });
 for (const [q, i] of [["#btn-rules", "help"], ["#btn-tele", "tv"], ["#btn-games", "games"]]) $(q).insertAdjacentHTML("afterbegin", icon(i));
 document.querySelectorAll("[data-ic]").forEach((b) => b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic)));
 $("#in-name").value = store.get("name") || "";

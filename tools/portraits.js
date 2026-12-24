@@ -69,6 +69,8 @@ function eyes(style, h, look = 1.5) {
     case "mechant": return both(`<clipPath id="ey${look}"><circle cx="${x}" cy="${y}" r="9"/></clipPath><circle cx="${x}" cy="${y}" r="9" fill="${WHITE}"/>${pup(2.5, 3.6)}<path clip-path="url(#ey${look})" d="M${x - 12} ${y - 13}H${x + 12}V${y - 1}L${x - 12} ${y - 8}Z" fill="var(--lid)"/>`);
     case "dort": return both(line(`M${x - 8} ${y - 1}Q${x} ${y + 8} ${x + 8} ${y - 1}`, INK, 3.6));
     case "joie": return both(line(`M${x - 8} ${y + 3}Q${x} ${y - 7} ${x + 8} ${y + 3}`, INK, 3.6));
+    case "vise": return line(`M${x - 9} ${y - 2}Q${x} ${y + 5} ${x + 9} ${y - 2}`, INK, 4) + `<circle cx="${200 - x}" cy="${y}" r="11.5" fill="${WHITE}"/><circle cx="${200 - x - 2}" cy="${y + 2}" r="4.6" fill="${INK}"/>`;
+    case "unoeil": return line(`M${x - 8} ${y - 1}Q${x} ${y + 8} ${x + 8} ${y - 1}`, INK, 3.6) + `<circle cx="${200 - x}" cy="${y}" r="9" fill="${WHITE}"/><circle cx="${200 - x - 3}" cy="${y + 2}" r="4.2" fill="${INK}"/><path d="M${200 - x - 10} ${y - 1}A10 10 0 0 1 ${200 - x + 10} ${y - 1}Z" fill="var(--lid)"/>`;
     case "clin": return line(`M${x - 8} ${y + 2}h16`, INK, 3.6) + `<circle cx="${200 - x}" cy="${y}" r="9" fill="${WHITE}"/><circle cx="${200 - x + 1}" cy="${y + 1}" r="4.2" fill="${INK}"/>`;
     default: return "";
   }
@@ -183,18 +185,26 @@ function extra(name, r, h) {
     appareil: line("M74 150L100 170 126 150", INK, 3.5) + `<rect x="82" y="164" width="38" height="26" rx="5" fill="${INK}"/><circle cx="101" cy="177" r="8" fill="#9AA3AD"/><circle cx="101" cy="177" r="4" fill="${INK}"/><rect x="88" y="160" width="10" height="6" fill="${INK}"/>`,
     goutte: path(`M${200 - x + 22} 82Q${200 - x + 30} 92 ${200 - x + 26} 97Q${200 - x + 20} 100 ${200 - x + 18} 94Q${200 - x + 18} 90 ${200 - x + 22} 82Z`, "#8EC9E8"),
     chaine: `<path d="M80 156Q100 176 120 156" fill="none" stroke="#E2B04A" stroke-width="4" stroke-dasharray="3 3"/>`,
-    pistolet: `<g transform="rotate(-10 152 150)"><rect x="146" y="70" width="11" height="62" rx="2" fill="${INK}"/><rect x="144" y="66" width="15" height="7" rx="2" fill="${INK}"/><rect x="139" y="118" width="25" height="24" rx="6" fill="#4A4152"/>${[124, 131].map((y) => `<rect x="142" y="${y}" width="19" height="2.5" fill="${INK}"/>`).join("")}<path d="M142 140H162L168 172Q160 178 150 174L144 156Z" fill="#7A4A2C"/><path d="M146 142q-6 10 2 14" fill="none" stroke="${INK}" stroke-width="3"/></g>` + path("M132 172Q128 152 144 146Q164 142 168 158Q172 176 156 184Q138 188 132 172Z", r.skin[0]) + line("M142 153q8-5 16-1M141 162q8-4 17 0", r.skin[1], 3),
+    // le tromblon pointé vers nous : crosse, canon d'acier évasé, gueule cerclée de laiton, puis les deux mains
+    tromblon: `<g transform="translate(0 13)">` + path("M128 126L166 127Q182 134 184 152Q183 166 171 165L122 158Z", "#8A4F2A") + line("M136 140Q156 138 175 151", "#5E3720", 3)
+      + path("M74 170Q96 158 132 156L128 142Q96 142 74 158Z", "#8A4F2A")
+      + path("M60 104Q92 126 118 124L152 122Q157 132 152 144L116 148Q96 152 78 186Z", "#7C7590") + path("M72 172Q92 148 116 142L153 139Q153 142 152 144L116 148Q96 152 78 186Z", "#554E66") + path("M112 123L119 122.500V148L112 149Z", "#E8B64C") + path("M127 123L133 122.500V146L127 147Z", "#E8B64C")
+      + path("M142 124Q136 108 148 102L156 107Q149 113 154 125Z", INK) + `<circle cx="149" cy="133" r="5" fill="#E8B64C"/></g>`,
+    gueule: `<g transform="translate(0 13)"><ellipse cx="58" cy="146" rx="39" ry="44" fill="#E8B64C"/><ellipse cx="58" cy="146" rx="32" ry="37" fill="#554E66"/><ellipse cx="57" cy="146" rx="28" ry="33" fill="${INK}"/><ellipse cx="64" cy="146" rx="15" ry="19" fill="#120D18"/><path d="M27 128Q33 109 50 104" fill="none" stroke="#FFE9B5" stroke-width="4.500" stroke-linecap="round"/><path d="M36 162Q41 174 52 178" fill="none" stroke="#7C7590" stroke-width="3" stroke-linecap="round"/></g>`,
+    mains: path("M96 210Q92 186 104 176L130 178Q137 192 134 210Z", r.body.color) + path("M93 171Q91 157 103 155L121 153Q131 155 130 167Q129 183 113 184Q96 185 93 171Z", r.skin[0]) + line("M103 157q-3 10 1 18M111 155q-3 11 1 20M120 154q-2 11 1 18", r.skin[1], 2.6)
+      + path("M148 210Q146 182 158 174L186 180Q193 194 192 210Z", r.body.color) + path("M142 163Q142 149 156 149Q174 149 175 165Q175 181 158 182Q143 181 142 163Z", r.skin[0]) + line("M146 159q8-5 17-2M145 167q9-4 18-1M148 175q8-3 15 0", r.skin[1], 2.6),
     bigoudis: [70, 92, 114, 134].map((x2, i) => `<rect x="${x2 - 7}" y="${h.top - 6 + (i % 2) * 4}" width="16" height="11" rx="5" fill="${["#E58C8C", "#8EC9E8"][i % 2]}"/>`).join(""),
   }[name] || "";
 }
 
+const ARME = ["tromblon", "gueule", "mains"];
 // ---------- assemblage ----------
 export function portrait(r, id = "x") {
   const h = HEADS[r.head], [skin, skin2] = r.skin, hc = HAIR[r.hairColor] || r.hairColor || INK;
   const [back, front] = hair(r.hair, hc, h);
   const ears = both(`<ellipse cx="${100 - h.hw + 1}" cy="106" rx="8" ry="12" fill="${skin}"/>`);
   const below = (r.extras || []).filter((e) => ["perles", "noeud", "appareil", "chaine"].includes(e));
-  const above = (r.extras || []).filter((e) => !below.includes(e) && e !== "pistolet");
+  const above = (r.extras || []).filter((e) => !below.includes(e) && !ARME.includes(e));
   const parts = [
     g(back),
     body(r.body, skin2, id),
@@ -211,7 +221,7 @@ export function portrait(r, id = "x") {
     g(r.mous && r.mous.style !== "barbe" ? moustache(r.mous.style, HAIR[r.mous.color] || r.mous.color, h) : ""),
     g(above.filter((e) => ["creme", "oreilles", "goutte", "bigoudis"].includes(e)).map((e) => extra(e, r, h)).join(""), "q"),
     g(r.hat ? hat(r.hat.style, r.hat.color, h, r.hat.color2) : ""),
-    g((r.extras || []).includes("pistolet") ? extra("pistolet", r, h) : ""),
+    ...ARME.map((e) => g((r.extras || []).includes(e) ? extra(e, r, h) : "")),
   ];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
 <defs>
@@ -261,11 +271,15 @@ export const CAST = {
     { name: "Yuki", skin: S[1], head: "rond", hair: "bob", hairColor: "noir", brows: "haut", eyes: "clin", nose: "petit", mouth: "langue", body: { color: TURQ, style: "pois", accent: CREAM }, hat: { style: "fleur", color: ROSE, color2: YELLOW }, extras: ["joues", "appareil"] },
     { name: "Roger", skin: S[3], head: "rond", hair: "chauve", hairColor: "noir", brows: "epais", eyes: "louche", nose: "boule", mouth: "dents", body: { color: RED, style: "roule", accent: CREAM }, hat: { style: "bonnet", color: BLUE, color2: CREAM }, extras: ["joues"] },
   ],
-  // Mémé Gâchette (fond violet)
+  // Mémé Tromblon (fond violet)
   meme: [
-    { name: "Mémé Gâchette", skin: S[0], head: "poire", hair: "chignon", hairColor: "blanc", brows: "fronce", browColor: "gris", eyes: "mechant", look: 0, nose: "crochet", mouth: "rougepince", glasses: { style: "rondes", color: BLACK }, body: { color: TEAL, style: "cardigan", accent: CREAM }, extras: ["perles", "grain", "pistolet"] },
+    { name: "Mémé Tromblon", skin: S[0], head: "poire", hair: "chignon", hairColor: "blanc", brows: "fronce", browColor: "gris", eyes: "vise", look: 0, nose: "crochet", mouth: "rougepince", glasses: { style: "rondes", color: BLACK }, body: { color: TEAL, style: "cardigan", accent: CREAM }, extras: ["perles", "grain", "tromblon", "gueule", "mains"] },
   ],
 };
 
 // Mémé endormie, pour le coin de la télé (tools/scenes.py)
-export const DODO = { ...CAST.meme[0], brows: "haut", eyes: "dort", mouth: "o", extras: ["perles", "grain", "bigoudis"] };
+const calme = ["perles", "grain", "bigoudis"];
+export const DODO = { ...CAST.meme[0], brows: "haut", eyes: "dort", mouth: "o", extras: calme };
+// Elle se réveille : un œil, puis les deux
+export const OEIL = { ...CAST.meme[0], brows: "droit", eyes: "unoeil", extras: calme };
+export const GRONDE = { ...CAST.meme[0], eyes: "mechant", extras: calme };

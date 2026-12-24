@@ -4,7 +4,7 @@
      rouge-1.png à rouge-9.png          les Moustaches
      bleu-1.png à bleu-9.png            les Binocles
      touriste-1.png à touriste-7.png    les Touristes
-     meme-1.png                         Mémé Gâchette
+     meme-1.png                         Mémé Tromblon
 2. Lance ce script : il recadre en carré (en gardant le haut, où est le visage), allège, et met à jour js/images.js.
 Une catégorie sans image garde ses visages dessinés. Pas besoin des 26 images : elles tournent.
 """

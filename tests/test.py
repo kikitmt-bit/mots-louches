@@ -168,7 +168,10 @@ with sync_playwright() as p:
     if PART == "quatre":
         c = ctx(); a = player("Alice", None, c)
         a.click("#btn-create"); assert "prénom" in a.inner_text("#home-msg")
-        a.wait_for_timeout(300); assert a.evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('#home-faces').getBoundingClientRect().height < 160"), "accueil déborde"
+        vp = a.viewport_size
+        for w, h in ((320, 568), (360, 640), (vp["width"], vp["height"])): # même avec le message d'erreur, rien ne déborde et Mémé se voit en entier
+            a.set_viewport_size({"width": w, "height": h}); a.wait_for_timeout(1000)
+            assert a.evaluate("(() => { const d = document.documentElement, v = document.querySelector('.vise').getBoundingClientRect(); return d.scrollWidth <= innerWidth && d.scrollHeight <= innerHeight + 1 && v.height > 105 && v.bottom < innerHeight + 25 && v.top > document.querySelector('#home .links').getBoundingClientRect().bottom - 12; })()"), f"accueil déborde en {w}x{h}"
         a.fill("#in-name", "Alice"); shot(a, "1-accueil")
         a.click("#btn-create"); a.wait_for_selector(".team button[aria-pressed=true]")
         code = a.inner_text("#lobby-code"); P = {"Alice": a}

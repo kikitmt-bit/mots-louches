@@ -1,5 +1,5 @@
 // Les règles du jeu, sans affichage ni réseau. Seul le téléphone de l'hôte exécute apply().
-// Types de cartes : r = Moustaches (rouge), b = Binocles (bleu), n = Touriste (neutre), k = Mémé Gâchette (assassin)
+// Types de cartes : r = Moustaches (rouge), b = Binocles (bleu), n = Touriste (neutre), k = Mémé Tromblon (assassin)
 import { CATS, SPICY_MAX, PER_CAT } from "./words.js";
 
 export const GAME = "mots-louches";

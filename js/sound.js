@@ -63,9 +63,9 @@ const S = {
   meh: () => { S.flip(); osc("triangle", N(72), N(63), 0.05, 0.4, 0.25, { glide: 0.8 }); osc("triangle", N(69), N(58), 0.32, 0.55, 0.22); noise(0.72, 0.03, 0.35, "highpass", 3500); noise(0.8, 0.04, 0.3, "highpass", 2500); }, // boing, puis clic d'appareil photo
   bad: () => { S.flip(); [[58, 0.05, 0.22], [57, 0.3, 0.22], [56, 0.55, 0.22]].forEach(([m, t, d]) => brass(m, t, d, 0.15)); brass(55, 0.8, 0.75, 0.16, 52); },
   meme: () => { // le fusil s'arme, elle tire, l'écho reste
-    noise(0, 0.05, 0.5, "bandpass", 1500, 900, 4); noise(0.16, 0.06, 0.55, "bandpass", 2200, 1200, 4);
-    noise(0.5, 0.75, 0.75, "lowpass", 5000, 160, 0.7, { echo: 0.8 }); thud(0.5, 0.7); osc("square", 110, 32, 0.5, 0.3, 0.2);
-    [51, 54, 57].forEach((m) => osc("sawtooth", N(m), N(m - 12), 1.1, 1.7, 0.07, { attack: 0.05, lp: 1300, lp2: 250, echo: 0.8 }));
+    noise(0.75, 0.05, 0.5, "bandpass", 1500, 900, 4); noise(0.95, 0.06, 0.55, "bandpass", 2200, 1200, 4); // réglé sur la scène : elle arme, puis tire à 1,5 s
+    noise(1.5, 0.9, 0.8, "lowpass", 5000, 130, 0.7, { echo: 0.8 }); thud(1.5, 0.8); osc("square", 110, 28, 1.5, 0.35, 0.22);
+    [51, 54, 57].forEach((m) => osc("sawtooth", N(m), N(m - 12), 2.1, 1.7, 0.07, { attack: 0.05, lp: 1300, lp2: 250, echo: 0.8 }));
   },
   win: () => {
     [[60, 0], [60, 0.14], [60, 0.28], [67, 0.42], [64, 0.7], [67, 0.84], [72, 0.98]].forEach(([m, t], i, a) => { const d = i === a.length - 1 ? 0.95 : 0.17; brass(m, t, d, 0.12); brass(m + 4, t, d, 0.08); brass(m + 7, t, d, 0.06); });

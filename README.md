@@ -1,4 +1,6 @@
-# Mots Louches
+# Mémé Tromblon
+
+(Le jeu s'appelait Mots Louches jusqu'au 24/12/2026 : le dépôt, l'adresse et l'identifiant interne `mots-louches` n'ont pas changé.)
 
 Jeu d'indices par équipes, sur téléphone, sans rien installer : on crée une partie, on envoie le lien ou le code à 4 lettres.
 En ligne : https://kikitmt-bit.github.io/mots-louches/ · Sur une télé ou une tablette : https://kikitmt-bit.github.io/mots-louches/tv
@@ -13,6 +15,6 @@ En ligne : https://kikitmt-bit.github.io/mots-louches/ · Sur une télé ou une 
 - `js/main.js`, `css/style.css` : les écrans. `js/faces.js` : affiche les portraits (`images/`), avec des visages de secours.
 - **Les portraits** (papier découpé) sont dessinés dans `tools/portraits.js` : une recette par personnage. `python tools/portraits.py --planche` les refabrique et montre la planche (`tools/planche.png`).
 - **Remplacer un portrait par une image à toi** : dépose-la dans `images-sources/` sous le même nom (`rouge-3.png`…) et lance `python tools/images.py`.
-- `python tools/scenes.py` : Mémé qui dort (coin de la télé) et `og.jpg`, l'aperçu des liens partagés.
+- `python tools/scenes.py` : toutes les images de Mémé (elle vise, dort, ouvre un œil, gronde), l'icône et `og.jpg`, l'aperçu des liens partagés. À relancer après `portraits.py`.
 - **Tester** : `python tests/test.py` (Chrome + Playwright), tout, ou seulement une partie : `python tests/test.py quatre`. `&rapide` dans l'adresse saute les animations.
 - Le site n'a pas d'étape de fabrication : il suffit de publier le dossier sur GitHub Pages. La clé Firebase semble réservée à certaines adresses, donc le vrai réseau ne marche pas depuis `localhost`.

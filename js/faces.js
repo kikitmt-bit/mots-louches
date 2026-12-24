@@ -52,14 +52,14 @@ export function face(t, i = 0) {
   const list = IMAGES[t] || [];
   return list.length ? `<img src="images/${encodeURIComponent(at(list, i))}" alt="" draggable="false">` : drawn(t, i);
 }
-export function preload() { new Image().src = "css/rayons.webp"; for (const l of Object.values(IMAGES)) for (const f of l) new Image().src = `images/${encodeURIComponent(f)}`; }
+export function preload() { for (const u of ["css/rayons.webp", "images/meme-dort.webp", "images/meme-oeil.webp", "images/meme-gronde.webp"]) new Image().src = u; for (const l of Object.values(IMAGES)) for (const f of l) new Image().src = `images/${encodeURIComponent(f)}`; }
 
 // Petits emblèmes des équipes (lisibles aussi pour les daltoniens)
 export const badge = (t) => ({
   r: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><path fill="currentColor" d="M30 7Q21-2 12 6 6 11 1 7q2 15 15 14 9-1 14-7 5 6 14 7 13 1 15-14-5 4-11-1-9-8-18 1z"/></svg>`,
   b: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4"><circle cx="15" cy="12" r="9"/><circle cx="45" cy="12" r="9"/><path d="M24 11q6-5 12 0"/></g></svg>`,
   n: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><path fill="currentColor" d="M16 14Q17 2 30 2t14 12q10 2 13 8-27-6-54 0 3-6 13-8z"/></svg>`,
-  k: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><path fill="currentColor" d="M10 5h42v7H35l-2 4h-8l-3 7h-9l3-11h-6z"/></svg>`,
+  k: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><path fill="currentColor" d="M3 1l10 5h20l3-4h4l-1 4q14 1 18 15l-11 1q-3-8-12-8h-1l-2 5h-6l1-5H13L3 20z"/></svg>`,
 })[t] || "";
 
 // Les petites icônes des boutons
