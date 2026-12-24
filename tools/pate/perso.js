@@ -1,4 +1,4 @@
-// Les personnages en pâte à modeler : chaque recette (tête, coiffure, moustache…) devient une sculpture. Voir moteur.js.
+// Les personnages : chaque recette (tête, coiffure, moustache…) devient une sculpture. Voir moteur.js.
 const CREAM = "#F6ECD8", WHITE = "#EAE6E0", TEAL = "#1F9C93", MUSTARD = "#E0A526", NAVY = "#27336B", BLACK = "#2B2336", OLIVE = "#8A9A3E", RED = "#E5342B", ORANGE = "#F0792B", GREEN = "#2FA35F", ROSE = "#F07CA8", YELLOW = "#FFD02E", TURQ = "#1FB5C4", BLUE = "#2F62DB", OR = "#F2B233";
 const PEAU = ["#F2BD9C", "#E3A47C", "#BD7F52", "#8E5836", "#6E4331"];
 const CHEV = { noir: "#2B2230", brun: "#6E3D22", roux: "#D0601F", blond: "#EDB93F", gris: "#A8A2AC", blanc: "#E6E2EA" };
@@ -21,9 +21,9 @@ float star(vec2 p,float r,float rf){const vec2 k1=vec2(.809017,-.587785),k2=vec2
 float relief(float a,float b,float th,float r){vec2 w=vec2(a+r,b-th+r);return length(max(w,0.))+min(max(w.x,w.y),0.)-r;}
 `;
 export function perso(r, n = 0) {
-  const mats = [], mat = (c, b = 0.15, m = 0) => { const k = mats.findIndex((x) => x[0] === c && x[1] === b && x[2] === m); return k >= 0 ? k : mats.push([c, b, m]) - 1; };
+  const mats = [], mat = (c, b = 0.15, m = 0, fam = "") => { const k = mats.findIndex((x) => x[0] === c && x[1] === b && x[2] === m && x[3] === fam); return k >= 0 ? k : mats.push([c, b, m, fam]) - 1; };
   const ex = r.extras || [], hat = r.hat, gl = r.glasses, skin = PEAU[r.skin], hc = CHEV[r.hairColor], bc = CHEV[r.browColor || r.hairColor];
-  const P = mat(skin, 0.22), H = mat(hc, 0.3), B = mat(bc, 0.2), T = mat("#5A1A18", 0.3);
+  const P = mat(skin, 0.22, 0, "peau"), H = mat(hc, 0.3, 0, "poil"), B = mat(bc, 0.2, 0, "poil"), T = mat("#5A1A18", 0.3);
   const [R, jp, jr, ch] = TETES[r.head]; let s = "", hair = "", haut = "", paint = "", corps = "";
   const U = (e, m) => `U(${e},${m}.)\n`;
   const yaw = [0.10, -0.12, 0.06, -0.08, 0.13][n % 5], inc = [-0.04, 0.05, 0, 0.06, -0.06, 0.03][n % 6];
@@ -48,7 +48,7 @@ export function perso(r, n = 0) {
   if (bouche && ["dents", "langue", "o", "grimace"].includes(mo)) {
     s += "f=smax(f,-smax(bd,.35-q.z,.03),.035);\n"; const D = mat("#4A0E14", 0.4);
     haut += U("max(f0+.13,bd-.04)", D);
-    if (mo !== "o") haut += U(mo === "grimace" ? "max(f0+.045,bd-.02)" : "max(max(f0+.05,bd-.02),-b.y-.055)", mat("#FFFDF4", 0.7));
+    if (mo !== "o") haut += U(mo === "grimace" ? "max(f0+.045,bd-.02)" : "max(max(f0+.05,bd-.02),-b.y-.055)", mat("#FFFDF4", 0.7, 0, "oeil"));
     if (mo === "dents") haut += U("max(f0+.06,e2(b+vec2(0,.20),vec2(.16,.10)))", mat("#E8627A", 0.5));
     if (mo === "langue") haut += U("relief(c2(b,vec2(.03,-.12),vec2(.05,-.30),.115,.10),f0+.02,.07,.05)+.010*exp(-900.*(b.x-.04)*(b.x-.04))", mat("#EE6C86", 0.6));
     if (mo === "o") s += "f=smin(f,relief(abs(bd-.035)-.02,f0,.03,.02),.05);\n";
@@ -62,7 +62,7 @@ export function perso(r, n = 0) {
   }
   // ---------- yeux
   if (vrais) {
-    const pt = r.skin >= 3 ? "#F4EEE6" : "#FFFFFF", W = mat(pt, 0.9);
+    const pt = r.skin >= 3 ? "#F4EEE6" : "#FFFFFF", W = mat(pt, 0.9, 0, "oeil");
     s += "float bl=9.,pa=9.;\n";
     for (const [k, c] of [[0, -1], [1, 1]]) {
       const o = vrais[k];
@@ -83,7 +83,7 @@ export function perso(r, n = 0) {
   // ---------- moustache
   if (r.mous) {
     const seg = { guidon: [[0.03, -0.32, 0.34, -0.41, 0.10, 0.11], [0.34, -0.41, 0.63, -0.27, 0.105, 0.05], [0.63, -0.27, 0.62, -0.10, 0.05, 0.028]], pointes: [[0.02, -0.33, 0.30, -0.37, 0.075, 0.065], [0.30, -0.37, 0.72, -0.20, 0.062, 0.014]], gauloise: [[0.03, -0.32, 0.30, -0.40, 0.12, 0.13], [0.30, -0.40, 0.45, -0.76, 0.13, 0.065]], fine: [[0.035, -0.345, 0.29, -0.42, 0.036, 0.022]], balai: [[0, -0.34, 0.34, -0.42, 0.14, 0.15]], brosse: [[0, -0.34, 0.34, -0.39, 0.115, 0.10]], cheval: [[0.03, -0.32, 0.30, -0.38, 0.10, 0.105], [0.30, -0.38, 0.38, -0.92, 0.105, 0.085]] }[r.mous.style];
-    const M = mat(CHEV[r.mous.color], 0.3), fin = r.mous.style === "fine";
+    const M = mat(CHEV[r.mous.color], 0.3, 0, "poil"), fin = r.mous.style === "fine";
     haut += `{float mu=9.;${seg.map((g) => `mu=smin(mu,c2(vec2(s.x,q.y),${v2(g[0], g[1])},${v2(g[2], g[3])},${f(g[4] * (fin ? 1.1 : 1.22))},${f(g[5] * (fin ? 1.1 : 1.22))}),.05);`).join("")}mu=relief(mu,f0,${fin ? ".05" : ".155"},${fin ? ".03" : ".09"})+${fin ? "0." : ".011*sin(s.x*58.-q.y*34.)"};U(mu*.8,${M}.)}\n`;
   }
   // ---------- cheveux
@@ -147,7 +147,7 @@ export function perso(r, n = 0) {
   if (ex.includes("creme")) s += U("max(nz-.022,max(abs(q.y+.02)-.055,-q.z))", mat(WHITE, 0.5));
   if (ex.includes("goutte")) s += U("smin(sph(q,vec3(.84,.30,.52),.085),cone(q,vec3(.84,.34,.52),vec3(.80,.52,.50),.055,.008),.04)", mat("#7CCBF5", 1.0));
   // ---------- buste
-  const { color: bcol, style: bs, accent: ac = CREAM } = r.body, K = mat(bcol, bs === "costume" ? 0.12 : 0.1), A = mat(ac, 0.12), laine = bs === "cardigan" || bs === "roule";
+  const { color: bcol, style: bs, accent: ac = CREAM } = r.body, laine = bs === "cardigan" || bs === "roule", K = mat(bcol, bs === "costume" ? 0.12 : 0.1, 0, laine ? "laine" : ""), A = mat(ac, 0.12);
   corps += `float co=ell(p,vec3(0,-2.62,-.15),vec3(1.60,1.42,.86));co=smin(co,ell(vec3(abs(p.x),p.yz),vec3(1.0,-1.95,-.1),vec3(.62,.55,.56)),.25);\n`;
   corps += "float col=co;\n";
   if (laine) corps += "{float mc=fract(p.x*9.+.5)-.5;co+=.0085*cos(6.2832*(p.y*8.+abs(mc)*1.2))-.008*cos(6.2832*mc);}\n";
@@ -174,7 +174,7 @@ export function perso(r, n = 0) {
   if (ex.includes("coupdesoleil")) paint += "c=mix(c,vec3(.86,.17,.11),.62*smoothstep(.30,.18,length((s-vec3(.50,-.16,.86))*vec3(.9,1.4,.5))));c=mix(c,vec3(.86,.17,.11),.5*smoothstep(.75,.95,q.y));\n";
   if (ex.includes("rousseur")) paint += "{vec2 g=vec2(s.x,q.y)*15.;vec2 id=floor(g),l=fract(g)-.5;float h1=hash(vec3(id,3.));l-=vec2(h1-.5,hash(vec3(id,9.))-.5)*.5;if(h1>.30&&q.z>.4)c=mix(c,c*vec3(.66,.42,.30),.85*smoothstep(.24,.14,length(l))*smoothstep(.30,.18,length((s-vec3(.42,-.14,.90))*vec3(.8,1.5,.4))));}\n";
   paint += "}\n";
-  if (mo === "grimace") paint += `if(m==${mat("#FFFDF4", 0.7)}&&q.z>.4){float g=min(abs(fract(q.x*8.5)-.5),abs(q.y-(${f(y0)})+.6*q.x*q.x)*8.);c=mix(vec3(.10,.03,.04),c,smoothstep(.02,.07,g));}\n`;
+  if (mo === "grimace") paint += `if(m==${mat("#FFFDF4", 0.7, 0, "oeil")}&&q.z>.4){float g=min(abs(fract(q.x*8.5)-.5),abs(q.y-(${f(y0)})+.6*q.x*q.x)*8.);c=mix(vec3(.10,.03,.04),c,smoothstep(.02,.07,g));}\n`;
   const scene = `${DEDANS}
 vec3 tete(vec3 p){vec3 q=p-vec3(0,${r.head === "long" ? "-.04" : "-.10"},0);q.xy=rot(${f(inc)})*q.xy;q.xz=rot(${f(yaw)})*q.xz;return q;}
 float map(vec3 p){float d=1e5;gm=0.;vec3 q=tete(p),s=vec3(abs(q.x),q.yz);
@@ -185,7 +185,7 @@ ${corps}return d;}
 void peinture(int m,vec3 p,vec3 n,inout vec3 c,inout float bri,inout float met){vec3 q=tete(p),s=vec3(abs(q.x),q.yz);
 ${paint}}
 void verres(vec3 ro,vec3 rd,float t,inout vec3 k){${gl ? `for(int i=0;i<2;i++){float sg=i==0?-1.:1.;${gl.style === "monocle" ? "if(i==0)continue;" : ""}vec3 a=tete(ro),b=tete(ro+rd)-a;float u=(${f(zl)}-a.z)/b.z;if(u>t+.05)continue;vec3 h=a+b*u;vec2 v=vec2(sg*h.x-.375,h.y-.12);float e=${forme};if(e>-.01)continue;k=mix(k,vec3(.86,.93,1.),${gl.style === "aviateur" ? ".0" : ".08"});float w=v.x*sg+v.y*.75;float br=smoothstep(.03,.0,abs(w+.11)-.05)+.7*smoothstep(.02,.0,abs(w-.03)-.018);k=mix(k,vec3(1.),.30*br*smoothstep(-.01,-.06,e));}` : ""}}`;
-  return [scene, mats, [0, -0.30, 9, 1.94]];
+  return [scene, mats, [0, -0.23, 9, 2.05]];
 }
 const J = (color, style, accent) => ({ color, style, accent });
 export const CAST = {
