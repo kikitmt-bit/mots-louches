@@ -151,7 +151,7 @@ const HUMEUR = [["dort", "Mémé dort"], ["oeil", "Mémé ouvre un œil…"], ["
 const humeur = (s) => { const n = (s.log || []).reduce((a, l) => a + (l.hits || []).filter((h) => h.t !== l.team).length, 0); return s.last && s.last.t === "k" ? 3 : n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; };
 const memeImg = (n) => `<img src="images/meme-${HUMEUR[n][0]}.webp" alt="" draggable="false">`;
 const memePic = (n) => memeImg(n) + (n ? "" : "<i>z</i><i>z</i><i>z</i>");
-const tir = () => `<div class="tir">${memeImg(2)}<div class="arme">${memeImg(3)}</div><div class="fumee">${"<i></i>".repeat(9)}</div><b class="boum"><svg viewBox="0 0 200 150" aria-hidden="true"><path d="M100 4l16 28 32-20-4 32 44-6-26 28 34 16-38 8 18 30-38-10-4 32-26-24-22 28-10-32-36 14 12-32-46 0 32-22L2 56l42-4-14-34 38 16z" fill="#FFC72C" stroke="#1B1730" stroke-width="6" stroke-linejoin="round"/></svg><span>BOUM !</span></b></div>${"<i class='trou'></i>".repeat(6)}<i class="eclair"></i>`;
+const tir = () => `<div class="tir">${memeImg(2)}<div class="arme">${memeImg(3)}</div><div class="fumee">${"<i></i>".repeat(9)}</div><b class="boum"><img src="images/boum.webp" alt=""><span>BOUM !</span></b></div>${"<i class='trou'></i>".repeat(6)}<i class="eclair"></i>`;
 
 // Les états arrivent dans l'ordre. Avant de montrer une carte retournée, un court suspense : la carte tremble, tambour.
 function nextState() {

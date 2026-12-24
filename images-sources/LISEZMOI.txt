@@ -1,1 +1,1 @@
-Les portraits sont fabriqués ici par tools/portraits.py. Pour en remplacer un par ton image, dépose-la sous le même nom (rouge-3.png…) puis lance : python tools/images.py
+Pour remplacer un personnage par ton image, dépose-la ici sous le même nom que dans images/ (rouge-3.png…) puis lance : python tools/images.py

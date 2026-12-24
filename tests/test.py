@@ -257,7 +257,10 @@ with sync_playwright() as p:
         print("duel à 3, l'Indic devine pour les deux : ok")
 
     if PART == "tele":
-        tc = ctx(1920, 1080, 1); tv = player("tele", None, tc, "&tele"); shot(tv, "20-tv-accueil"); tv.click("#btn-create"); tv.wait_for_selector("#lobby:not([hidden])"); code = tv.inner_text("#lobby-code"); shot(tv, "20-tv-attente")
+        tc = ctx(1920, 1080, 1); tv = player("tele", None, tc, "&tele"); tv.wait_for_timeout(900)
+        for w, h in ((1280, 720), (820, 1180), (1920, 1080)): # Mémé en vedette, télé couchée ou tablette debout
+            tv.set_viewport_size({"width": w, "height": h}); tv.wait_for_timeout(400); m = tv.evaluate("(() => { const r = document.querySelector('.vise').getBoundingClientRect(); return [r.width, r.top, r.bottom, document.documentElement.scrollHeight - innerHeight]; })()"); assert m[0] > 300 and m[1] >= -2 and m[3] <= 1, f"accueil télé en {w}x{h} : {m}"
+        shot(tv, "20-tv-accueil"); tv.click("#btn-create"); tv.wait_for_selector("#lobby:not([hidden])"); code = tv.inner_text("#lobby-code"); shot(tv, "20-tv-attente")
         # mêmes « ondes » que la télé : les téléphones sont des onglets du même navigateur
         ph = []
         for n in ("Kiki", "Berta", "Tom", "Mao", "Mat"):

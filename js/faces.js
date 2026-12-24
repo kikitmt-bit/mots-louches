@@ -52,7 +52,7 @@ export function face(t, i = 0) {
   const list = IMAGES[t] || [];
   return list.length ? `<img src="images/${encodeURIComponent(at(list, i))}" alt="" draggable="false">` : drawn(t, i);
 }
-export function preload() { for (const u of ["css/rayons.webp", "images/meme-dort.webp", "images/meme-oeil.webp", "images/meme-gronde.webp"]) new Image().src = u; for (const l of Object.values(IMAGES)) for (const f of l) new Image().src = `images/${encodeURIComponent(f)}`; }
+export function preload() { for (const u of ["css/rayons.webp", "images/meme-dort.webp", "images/meme-oeil.webp", "images/meme-gronde.webp", "images/fumee.webp", "images/boum.webp"]) new Image().src = u; for (const l of Object.values(IMAGES)) for (const f of l) new Image().src = `images/${encodeURIComponent(f)}`; }
 
 // Petits emblèmes des équipes (lisibles aussi pour les daltoniens)
 export const badge = (t) => ({

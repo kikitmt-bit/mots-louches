@@ -1,44 +1,57 @@
-"""Fabrique les 26 portraits en papier découpé à partir de tools/portraits.js.
-Usage : python tools/portraits.py          (images-sources/*.png, puis images/ et js/images.js via tools/images.py)
-        python tools/portraits.py --planche (en plus : tools/planche.png, tous les portraits sur leurs couleurs)
+"""Fabrique tous les personnages en pâte à modeler (tools/pate/) : images/*.webp.
+Usage : python tools/portraits.py                  (tout, environ 2 min)
+        python tools/portraits.py meme-1 rouge-4   (seulement ceux-là)
+        ajouter --planche : tools/planche.png, tout le monde sur sa couleur
+Les recettes des personnages (coiffure, moustache, habits…) sont à la fin de tools/pate/perso.js.
 """
-import functools, http.server, sys, threading
+import base64, functools, http.server, io, subprocess, sys, threading, time
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from PIL import Image
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "images-sources"
-BG = {"rouge": "#E5342B", "bleu": "#1F55D6", "touriste": "#CDBB8F", "meme": "#8E5BD0"}
+EQUIPES = {"rouge": 9, "bleu": 9, "touriste": 7}
+MEME = {"meme-1": ("vise", 900), "meme-dort": ("dort", 480), "meme-oeil": ("oeil", 480), "meme-gronde": ("gronde", 760)}
+DECOR = {"fumee": 320, "boum": 640}
+FOND = {"rouge": "#E5342B", "bleu": "#1F55D6", "touriste": "#CDBB8F", "meme": "#8E5BD0", "fumee": "#8E5BD0", "boum": "#8E5BD0"}
+TOUS = [*MEME, *DECOR, *(f"{k}-{i}" for k, n in EQUIPES.items() for i in range(1, n + 1))]
 
 class H(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript"}
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript; charset=utf-8"}
     def log_message(self, *a): pass
 
-def main():
+JS = """async ([nom, etat, taille]) => { const M = await import('./moteur.js'); let s, m, c;
+  if (etat === 'decor') { const D = await import('./decor.js'); [s, m, c] = D.DECOR[nom](); }
+  else if (etat) { const D = await import('./meme.js'); [s, m] = D.meme(etat); c = D.CAM; }
+  else { const P = await import('./perso.js'), [k, i] = nom.split('-'); [s, m, c] = P.perso(P.CAST[k][i - 1], i - 1 + { rouge: 0, bleu: 9, touriste: 18 }[k]); }
+  return M.photo(s, m, taille, c, 2); }"""
+
+def atelier(noms):
+    from playwright.sync_api import sync_playwright
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     with sync_playwright() as p:
-        b = p.chromium.launch(channel="chrome")
-        pg = b.new_page(viewport={"width": 1000, "height": 1000})
-        pg.goto(f"http://127.0.0.1:{srv.server_port}/index.html?local=atelier")
-        cast = pg.evaluate("""async () => { const m = await import('./tools/portraits.js');
-          return Object.fromEntries(Object.entries(m.CAST).map(([k, l]) => [k, l.map((r, i) => ({ name: r.name, svg: m.portrait(r, k + i) }))])); }""")
-        pg.set_content("<html><body style='margin:0;background:transparent'><div id=f style='width:1000px;height:1000px'></div></body></html>")
-        for team, people in cast.items():
-            for i, r in enumerate(people, 1):
-                pg.evaluate("s => { document.querySelector('#f').innerHTML = s; document.querySelector('svg').setAttribute('width', 1000); document.querySelector('svg').setAttribute('height', 1000); }", r["svg"])
-                pg.locator("#f").screenshot(path=str(SRC / f"{team}-{i}.png"), omit_background=True)
-        if "--planche" in sys.argv:
-            cells = "".join(f"<figure style='margin:0;width:220px'><div style='background:{BG[t]};border:3px solid #1B1730;border-radius:16px;overflow:hidden;width:214px;height:214px'>{r['svg'].replace('<svg ', '<svg width=214 height=214 ')}</div><figcaption style='font:700 16px sans-serif;margin-top:4px'>{r['name']}</figcaption></figure>"
-                            for t, l in cast.items() for r in l)
-            pg.set_viewport_size({"width": 1240, "height": 800})
-            pg.set_content(f"<body style='margin:0;padding:16px;background:#FFC72C;display:flex;flex-wrap:wrap;gap:14px'>{cells}</body>")
-            pg.screenshot(path=str(ROOT / "tools" / "planche.png"), full_page=True)
+        b = p.chromium.launch(channel="chrome", args=["--enable-gpu", "--ignore-gpu-blocklist"])
+        for n in noms:
+            etat, taille = MEME.get(n) or (("decor", DECOR[n]) if n in DECOR else (None, 480))
+            pg = b.new_page(); pg.goto(f"http://127.0.0.1:{srv.server_port}/tools/pate/vide.html"); u = pg.evaluate(JS, [n, etat, taille]); pg.close()
+            im = Image.open(io.BytesIO(base64.b64decode(u.split(",")[1]))).convert("RGBA")
+            assert im.getextrema()[3][1] > 200, f"{n} : image vide"
+            im.save(ROOT / "images" / f"{n}.webp", quality=88); print(n, flush=True)
         b.close()
-    sys.path.insert(0, str(ROOT / "tools"))
-    import images
-    images.main()
 
-if __name__ == "__main__":
-    main()
+def main():
+    a = [x for x in sys.argv[1:] if x != "--planche"]
+    if a and a[0] == "--atelier": return atelier(a[1:])
+    noms, t0 = a or TOUS, time.time() # trois ateliers à la fois, pas plus : c'est la carte graphique qui travaille
+    ps = [subprocess.Popen([sys.executable, __file__, "--atelier", *noms[k::3]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for k in range(3) if noms[k::3]]
+    ok = [(p.communicate()[0].decode("utf-8", "replace"), p.returncode) for p in ps]
+    for s, c in ok:
+        if c: print(s[-1500:])
+    if "--planche" in sys.argv:
+        t = 220; P = Image.new("RGB", (8 * t, (len(TOUS) + 7) // 8 * t), "#1B1730")
+        for i, n in enumerate(TOUS): im = Image.open(ROOT / "images" / f"{n}.webp").convert("RGBA").resize((t - 8, t - 8), Image.LANCZOS); f = Image.new("RGB", im.size, FOND[n.split("-")[0]]); f.paste(im, (0, 0), im); P.paste(f, (i % 8 * t + 4, i // 8 * t + 4))
+        P.save(ROOT / "tools" / "planche.png")
+    print(f"{len(noms)} images en {time.time() - t0:.0f} s"); sys.exit(any(c for _, c in ok))
+
+if __name__ == "__main__": main()

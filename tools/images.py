@@ -6,7 +6,7 @@
      touriste-1.png à touriste-7.png    les Touristes
      meme-1.png                         Mémé Tromblon
 2. Lance ce script : il recadre en carré (en gardant le haut, où est le visage), allège, et met à jour js/images.js.
-Une catégorie sans image garde ses visages dessinés. Pas besoin des 26 images : elles tournent.
+Les personnages que tu ne remplaces pas restent ceux de tools/portraits.py.
 """
 import json, re
 from pathlib import Path
@@ -25,7 +25,8 @@ def main(src=ROOT / "images-sources", root=ROOT):
         im = ImageOps.exif_transpose(Image.open(f)).convert("RGBA")
         name = f.stem.lower() + ".webp"
         ImageOps.fit(im, (480, 480), Image.LANCZOS, centering=(0.5, 0.15)).save(out / name, quality=82)
-        found[NAMES[m[1]]].append(name)
+    for f in sorted(out.glob("*.webp"), key=lambda p: (len(p.stem), p.stem)): # la liste complète, avec les personnages d'origine
+        if (m := re.fullmatch(r"(rouge|bleu|touriste|meme)-\d+", f.stem)): found[NAMES[m[1]]].append(f.name)
     (root / "js" / "images.js").write_text("// Fichier fabriqué par tools/images.py : la liste des images présentes dans images/.\n// Une catégorie vide garde les visages dessinés (js/faces.js).\nexport const IMAGES = " + json.dumps(found, separators=(",", ":")) + ";\n", encoding="utf-8", newline="\n")
     print("Moustaches {r}, Binocles {b}, Touristes {n}, Mémé {k}".format(**{k: len(v) for k, v in found.items()}))
 
