@@ -182,7 +182,7 @@ export function apply(st, env, uid, a) {
       }
       if (role === "spy") {
         const cur = spyOf(st, a.team);
-        if (cur && cur !== uid) { if (env.online(cur) && !isBot(st, cur)) return false; /* on peut prendre la place d'un joueur de test */ st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
+        if (cur && cur !== uid) { if (env.online(cur) && !isBot(st, cur)) return false; /* on peut prendre la place d'un robot */ st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
         if (playing) st.knows[uid] = a.team;
       }
       st.players[uid] = { team: a.team, role }; delete st.auto[uid];
@@ -207,7 +207,7 @@ export function apply(st, env, uid, a) {
       st.players = { [all[0]]: { team: "r", role: "spy" }, [all[1]]: { team: "b", role: "spy" }, [all[2]]: { team: "x", role: "op" } };
       return true;
     }
-    case "bots": { // remplit les places vides avec des joueurs de test
+    case "bots": { // remplit les places vides avec des robots
       if (!isHost || st.phase !== "lobby") return false;
       st.bots ||= {};
       const free = BOT_NAMES.filter((n) => !Object.values(st.bots).includes(n));
@@ -286,7 +286,7 @@ export function apply(st, env, uid, a) {
   return false;
 }
 
-// ---------- joueurs de test ----------
+// ---------- robots ----------
 export const BOT_NAMES = ["Robert le Robot", "Bip-Bip", "Gégé 3000", "Ordi-Nathalie", "Mme Michu", "Le Grille-Pain"];
 const BOT_CLUES = ["Vacances", "Danger", "Soirée", "Famille", "Argent", "Musique", "Sport", "Amour", "Bizarre", "Chaleur", "Hiver", "Bruit", "Mystère", "Enfance", "Fatigue", "Voyage", "Bonheur", "Colère", "Gourmandise", "Lumière"];
 export const isBot = (st, u) => !!(st.bots && st.bots[u]);

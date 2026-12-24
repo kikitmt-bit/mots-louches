@@ -181,7 +181,7 @@ with sync_playwright() as p:
         b.reload(); b.wait_for_selector("#lobby:not([hidden])"); b.wait_for_timeout(500); assert b.is_hidden("#draw"), "le tirage ne doit pas rejouer au rechargement"
         seat_all(P)
         for q in (a, b):
-            wide = q.evaluate("[...document.querySelectorAll('#lobby *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className)")
+            wide = q.evaluate("[...document.querySelectorAll('#lobby *')].filter(e => !e.closest('.wm') && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className)")
             assert not wide and q.evaluate("document.documentElement.scrollWidth <= innerWidth"), ("le salon déborde", wide)
         shot(a, "2-salon")
         a.click("summary"); a.check("#o-family"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('famille')")
@@ -207,7 +207,7 @@ with sync_playwright() as p:
 
         # indice refusé par le Cerveau adverse : il recouvre un de ses mots, puis donne son indice
         t2 = turn(a); clue(P[spy[t2]], "zigouigoui", 1); other = P[spy[t]]; other.wait_for_selector("[data-do=contest]"); calm(other); shot(other, "5-contester"); n0 = other.locator(".card.rev").count()
-        other.click("[data-do=contest]"); other.wait_for_selector(".card.can"); calm(other); shot(other, "5-refuse"); cover(other); assert other.locator(".card.rev").count() == n0 + 1; calm(a); print("indice refusé et mot recouvert : ok")
+        other.click("[data-do=contest]"); other.wait_for_selector("#ask[open]"); other.wait_for_timeout(400); shot(other, "5-question"); other.click("#ask [data-do=yes]"); other.wait_for_selector(".card.can"); calm(other); shot(other, "5-refuse"); cover(other); assert other.locator(".card.rev").count() == n0 + 1; calm(a); print("indice refusé et mot recouvert : ok")
 
     if PART == "reprise":
         c = ctx(); a = create("Alice", c); code = a.inner_text("#lobby-code"); P = {"Alice": a, **{n: join(n, code, c) for n in ("Bruno", "Chloé", "David")}}; b = P["Bruno"]
@@ -242,7 +242,7 @@ with sync_playwright() as p:
                 if o.locator("#dlg[open]").count(): break
             if o.locator("#dlg[open]").count(): break
             cover(s)
-        o.wait_for_timeout(500); assert "Score :" in o.inner_text("#dlg"), o.inner_text("#dlg"); shot(o, "10-score-duo"); print("partie à 2 contre le fantôme, gagnée avec un score : ok")
+        o.wait_for_timeout(500); assert "Score :" in o.inner_text("#dlg").replace("\u00a0", " "), o.inner_text("#dlg"); shot(o, "10-score-duo"); print("partie à 2 contre le fantôme, gagnée avec un score : ok")
 
     if PART == "duel":
         c = ctx(); q = [create("Ana", c, "&rapide")]; code = q[0].inner_text("#lobby-code"); q += [join(n, code, c, "&rapide") for n in ("Ben", "Cléo")]

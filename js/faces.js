@@ -52,7 +52,7 @@ export function face(t, i = 0) {
   const list = IMAGES[t] || [];
   return list.length ? `<img src="images/${encodeURIComponent(at(list, i))}" alt="" draggable="false">` : drawn(t, i);
 }
-export function preload() { for (const l of Object.values(IMAGES)) for (const f of l) new Image().src = `images/${encodeURIComponent(f)}`; }
+export function preload() { new Image().src = "css/rayons.webp"; for (const l of Object.values(IMAGES)) for (const f of l) new Image().src = `images/${encodeURIComponent(f)}`; }
 
 // Petits emblèmes des équipes (lisibles aussi pour les daltoniens)
 export const badge = (t) => ({
@@ -61,3 +61,7 @@ export const badge = (t) => ({
   n: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><path fill="currentColor" d="M16 14Q17 2 30 2t14 12q10 2 13 8-27-6-54 0 3-6 13-8z"/></svg>`,
   k: `<svg viewBox="0 0 60 24" class="bdg" aria-hidden="true"><path fill="currentColor" d="M10 5h42v7H35l-2 4h-8l-3 7h-9l3-11h-6z"/></svg>`,
 })[t] || "";
+
+// Les petites icônes des boutons
+const I = { menu: "M4 7h16M4 12h16M4 17h16", help: "M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.200-1.5 2.4M12 18v.2", back: "M15 5l-7 7 7 7", tv: "M4 5h16v11H4zM9 20h6M12 16v4", games: "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z", full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", share: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", sound: "M4 9v6h4l5 4V5L8 9zM16.5 9q2 3 0 6M19 6.500q4 5.500 0 11", mute: "M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5", music: "M9 18V6l10-2v12M9 18a2.500 2 0 1 1-5 0 2.500 2 0 0 1 5 0zM19 16a2.500 2 0 1 1-5 0 2.500 2 0 0 1 5 0z", nomusic: "M9 18V6l10-2v12M9 18a2.500 2 0 1 1-5 0 2.500 2 0 0 1 5 0zM4 4l16 17", grid: "M4 5h16v14H4zM4 12h16M9.300 5v14M14.700 5v14", people: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 19q0-5 6-5t6 5M16 11a2.500 2.500 0 1 0 0-5M17 14q5 0 5 5" };
+export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

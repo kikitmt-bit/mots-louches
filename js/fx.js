@@ -21,9 +21,9 @@ export function throwReaction(i, who) {
 }
 
 let annT;
-export function announce(big, small, tone) {
+export function announce(big, small, tone, heads = "") {
   const el = document.querySelector("#announce");
-  el.hidden = true; el.className = tone ? "a-" + tone : ""; el.innerHTML = `<div><small></small><strong></strong></div>`;
+  el.hidden = true; el.className = tone ? "a-" + tone : ""; el.innerHTML = `<div><span class="hd">${heads}</span><small></small><strong></strong></div>`;
   el.querySelector("small").textContent = small || ""; el.querySelector("strong").textContent = big;
   el.hidden = false; // le texte garde une taille qui tient sur une ligne
   const s = el.querySelector("strong"), room = innerWidth * 0.86; s.style.fontSize = ""; if (s.scrollWidth > room) s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * room) / s.scrollWidth + "px";
