@@ -254,7 +254,7 @@ function renderLobby() {
     put("#o-packs", `<legend>Les mots</legend>${box("o-piment", !o.family, "Avec piment", "Ajoute des mots coquins et des gros mots, trois au plus par grille. Entre adultes !")}${box("o-loose", o.loose, "Indices à rallonge", "Autorise les noms composés et les titres : New York, Star Wars")}`);
     put("#o-timer", [[0, "Libre"], [60, "1 min"], [120, "2 min"], [180, "3 min"]].map(([v, l]) => `<button type="button" data-timer="${v}" aria-pressed="${o.timer === v}">${l}</button>`).join(""));
     if (document.activeElement !== $("#o-custom")) $("#o-custom").value = o.custom.join(", ");
-    $("#opts-sum").textContent = `(${[o.family ? "toute la famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.loose ? "indices à rallonge" : "", o.custom.length ? `${o.custom.length} mots à vous` : ""].filter(Boolean).join(", ")})`;
+    $("#opts-sum").textContent = `(${[o.family ? "toute la famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.loose ? "indices à rallonge" : "", o.custom.length ? `${o.custom.length} mot${o.custom.length > 1 ? "s" : ""} à vous` : ""].filter(Boolean).join(", ")})`;
   }
   const why = problem(), ghost = !why && ["r", "b"].some((t) => !E.teamOf(present(), t).length), alone = people().length + bots < (hasTv() ? 1 : 2);
   put("#lobby-foot", (st.score.r + st.score.b ? `<p class="small">Manches gagnées : Moustaches ${+st.score.r}, Binocles ${+st.score.b}</p>` : "") + (h
