@@ -8,7 +8,7 @@ export const other = (t) => (t === "r" ? "b" : "r");
 export const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase().trim();
 
 export function newRoom() {
-  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, bots: {}, opts: { family: true, timer: 0, custom: [], loose: false }, auto: {}, brains: {}, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
+  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, bots: {}, guests: {}, share: {}, opts: { family: true, timer: 0, custom: [], loose: false }, auto: {}, brains: {}, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
 }
 
 export function shuffle(a, rand = Math.random) {
@@ -23,6 +23,58 @@ export const ownOps = (st, team) => Object.keys(st.players).filter((u) => st.pla
 export const opsOf = (st, team) => [...ownOps(st, team), ...ownOps(st, "x")];
 export const teamOf = (st, team) => Object.keys(st.players).filter((u) => st.players[u].team === team);
 export const isPlaying = (st) => !!st && ["clue", "guess", "cover"].includes(st.phase);
+const TEAMS = ["r", "b"];
+
+// ---------- joueurs sans téléphone ----------
+// st.guests = { id: prénom } : inscrits au salon par quelqu'un d'autre. Ce sont des joueurs comme les autres (équipe, tour de Cerveau).
+// st.share = { téléphone: "r" | "b" | "rb" } : les téléphones qu'une équipe (ou les deux) se passe de main en main pendant la manche.
+export const isGuest = (st, u) => !!(st.guests && st.guests[u]);
+const guestsOf = (st) => Object.keys(st.guests || {});
+
+// Ce que ce téléphone peut faire maintenant. Partagé, il sert au Cerveau tant qu'il faut un indice, puis aux Indics.
+export function actor(st, uid) {
+  const hand = isPlaying(st) && (st.share || {})[uid];
+  if (!hand) return st.players[uid];
+  return hand.includes(st.turn) ? { team: st.turn, role: st.phase === "guess" ? "op" : "spy" } : { team: hand, role: "spy" };
+}
+
+// Répartit les téléphones au lancement. Si tout le monde a le sien, rien à partager.
+// Sinon chaque équipe en a au moins un (une équipe qui en a deux en prête un à celle qui n'en a pas) ; s'il n'y en a qu'un en tout, il sert aux deux.
+export function sharePhones(st, phones, board, prev = {}) {
+  const teams = TEAMS.filter((t) => teamOf(st, t).length), own = { r: [], b: [] }, spare = [], share = {};
+  if (!guestsOf(st).length || !phones.length) return share;
+  if (phones.length === 1) return { [phones[0]]: teams.join("") };
+  for (const u of phones) (own[(st.players[u] || {}).team] || spare).push(u);
+  for (const t of teams) if (!own[t].length) {
+    const from = spare.length ? spare : own[other(t)], u = from.find((x) => (prev || {})[x] === t) || from.find((x) => x !== spyOf(st, other(t)));
+    own[t] = from.splice(from.indexOf(u), 1);
+  }
+  for (const t of teams) {
+    if (own[t].includes(spyOf(st, t)) && (own[t].length > 1 || board)) continue; // le Cerveau garde le sien, les Indics ont un autre écran
+    share[own[t].find((x) => (prev || {})[x] === t) || own[t][0]] = t;
+  }
+  return share;
+}
+// Plus aucun téléphone allumé ne peut jouer ce tour (seulement quand on se partage les téléphones).
+export const stranded = (st, phones, board) => isPlaying(st) && guestsOf(st).length > 0 && !(board && st.phase === "guess")
+  && !phones.some((u) => { const p = actor(st, u); return p && p.team === st.turn && p.role === (st.phase === "guess" ? "op" : "spy"); });
+
+function sit(st, env, uid) { // une place d'office, dans l'équipe la moins nombreuse
+  st.auto[uid] = true; st.players[uid] = { team: teamOf(st, "b").length < teamOf(st, "r").length ? "b" : "r", role: "op" };
+  settle(st, env);
+}
+function addGuest(st, env, name, seat) {
+  const g = "inv-" + Math.floor(env.rand() * 1e9).toString(36);
+  (st.guests ||= {})[g] = name;
+  if (seat) st.players[g] = seat; else sit(st, env, g);
+  return g;
+}
+function dropGuest(st, g) { delete st.guests[g]; delete st.players[g]; delete st.auto[g]; }
+// Quand on se partage les téléphones, un téléphone en veille ne fait pas disparaître son propriétaire : il est là, dans la pièce.
+function keepAbsent(st, env) {
+  if (!guestsOf(st).length) return;
+  for (const u of Object.keys(st.players)) if (!env.online(u) && env.nameOf(u)) { const g = addGuest(st, env, env.nameOf(u), st.players[u]); st.auto[g] = true; st.brains[g] = st.brains[u] || 0; delete st.players[u]; delete st.auto[u]; }
+}
 
 // Peut-on lancer ? Deux équipes de 2, ou une seule équipe contre une équipe fantôme, ou un duel à 3.
 // Le Cerveau manquant est tiré au sort au lancement. Avec une télé ou une tablette (board), les Indics y jouent sans téléphone.
@@ -109,8 +161,9 @@ const alike = (x, y) => partsOf(x).some((p) => partsOf(y).some((q) => near(stem(
 export const clueWarn = (st, word) => st.words.find((x, i) => !st.rev[i] && alike(x, word)) || null;
 
 function start(st, env) {
-  if (startProblem(st, env.board())) return false;
+  if (startProblem(st, env.board()) || (guestsOf(st).length && !env.phones().length)) return false;
   drawSpies(st, env);
+  st.share = guestsOf(st).length ? sharePhones(st, env.phones(), env.board(), st.share) : {};
   const none = (t) => !teamOf(st, t).length;
   st.ghost = none("r") ? "r" : none("b") ? "b" : null;
   st.first = st.ghost ? other(st.ghost) : st.first ? other(st.first) : env.rand() < 0.5 ? "r" : "b";
@@ -119,7 +172,8 @@ function start(st, env) {
   st.used = [...st.used, ...st.words].slice(-400);
   env.key = shuffle([...Array(9).fill(st.first), ...Array(8).fill(other(st.first)), ...Array(7).fill("n"), "k"], env.rand);
   Object.assign(st, { phase: "clue", gid: Math.floor(env.rand() * 1e9).toString(36), rev: Array(25).fill(""), left: { [st.first]: 9, [other(st.first)]: 8 }, clue: null, cover: null, whistle: null, react: null, guesses: 0, marks: {}, log: [], knows: {}, last: null, win: null, why: null, key: null, tn: (st.tn || 0) + 1 });
-  for (const t of ["r", "b"]) if (spyOf(st, t)) { const u = spyOf(st, t); st.knows[u] = t; st.brains[u] = (st.brains[u] || 0) + 1; }
+  for (const t of ["r", "b"]) if (spyOf(st, t)) { const u = spyOf(st, t); if (!isGuest(st, u)) st.knows[u] = t; st.brains[u] = (st.brains[u] || 0) + 1; }
+  Object.assign(st.knows, st.share); // la grille secrète va aussi aux téléphones qu'on se passe
   clock(st, env);
   return true;
 }
@@ -155,20 +209,34 @@ function endTurn(st, env, refused = false) {
 }
 
 // Applique une action d'un joueur. Renvoie true si elle est acceptée.
-// env : { boss(uid) = peut lancer et régler, tv(uid), board() = une télé est là, now, rand, online(uid), key } ; env.key (la grille secrète) est rempli par « start ».
+// env : { boss(uid) = peut lancer et régler, tv(uid), board() = une télé est là, phones() = les téléphones allumés, nameOf(uid), now, rand, online(uid), key } ; env.key (la grille secrète) est rempli par « start ».
 export function apply(st, env, uid, a) {
   const playing = isPlaying(st), isHost = env.boss(uid);
   st.auto ||= {}; st.brains ||= {};
   // sur la télé ou la tablette commune, n'importe quel Indic de l'équipe qui joue touche les mots
-  const p = st.players[uid] || (env.tv(uid) && playing ? { team: st.turn, role: "op" } : null);
+  const hand = playing && (st.share || {})[uid], p = actor(st, uid) || (env.tv(uid) && playing ? { team: st.turn, role: "op" } : null);
   const myTurn = playing && p && (p.team === st.turn || p.team === "x");
   switch (a.t) {
     case "seat": {
-      if (env.tv(uid)) return false;
+      if (a.who) { // la place d'un joueur sans téléphone
+        const cur = spyOf(st, a.team);
+        if (playing || !isGuest(st, a.who) || !TEAMS.includes(a.team) || (a.role === "spy" && cur && cur !== a.who && !isGuest(st, cur))) return false;
+        if (a.role === "spy" && cur) st.players[cur].role = "op";
+        st.players[a.who] = { team: a.team, role: a.role === "spy" ? "spy" : "op" }; delete st.auto[a.who];
+        settle(st, env);
+        return true;
+      }
+      if (env.tv(uid) || hand) return false;
+      // inscrit d'abord par son prénom, il arrive avec son téléphone : il reprend sa place au lieu d'être compté deux fois
+      const me = env.nameOf && norm(env.nameOf(uid) || ""), twin = me && a.team !== null && guestsOf(st).find((g) => norm(st.guests[g]) === me && (!playing || (st.players[g].team === a.team && st.players[g].role === "op")));
+      if (twin) {
+        if (!st.players[uid]) { st.players[uid] = st.players[twin]; if (st.auto[twin]) st.auto[uid] = true; st.brains[uid] = st.brains[twin] || 0; }
+        dropGuest(st, twin);
+        if (a.auto) return true;
+      }
       if (a.auto) {
         if (st.phase !== "lobby" || st.players[uid]) return false;
-        st.auto[uid] = true; st.players[uid] = { team: teamOf(st, "b").length < teamOf(st, "r").length ? "b" : "r", role: "op" };
-        settle(st, env);
+        sit(st, env, uid);
         return true;
       }
       if (a.team == null) { delete st.players[uid]; delete st.auto[uid]; return true; }
@@ -181,16 +249,36 @@ export function apply(st, env, uid, a) {
       }
       if (role === "spy") {
         const cur = spyOf(st, a.team);
-        if (cur && cur !== uid) { if (env.online(cur) && !isBot(st, cur)) return false; /* on peut prendre la place d'un robot */ st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
+        if (cur && cur !== uid) { if (env.online(cur) && !isBot(st, cur) && (playing || !isGuest(st, cur))) return false; /* on peut prendre la place d'un robot */ st.players[cur].role = "op"; if (playing) delete st.players[cur]; }
         if (playing) st.knows[uid] = a.team;
       }
       st.players[uid] = { team: a.team, role }; delete st.auto[uid];
       if (!playing) settle(st, env);
       return true;
     }
+    case "guest": { // inscrit des joueurs sans téléphone (plusieurs prénoms d'un coup ; un prénom déjà inscrit est ignoré)
+      if (st.phase !== "lobby") return false;
+      let ok = false;
+      for (const x of (a.names || []).slice(0, 20)) {
+        const name = String(x).replace(/\s+/g, " ").trim().slice(0, 14);
+        if (!name || guestsOf(st).length >= 20 || Object.values(st.guests || {}).some((g) => norm(g) === norm(name))) continue;
+        for (const u of Object.keys(st.bots || {})) delete st.players[u];
+        st.bots = {}; addGuest(st, env, name); ok = true;
+      }
+      return ok;
+    }
+    case "noguest":
+      if (st.phase !== "lobby" || !isGuest(st, a.who)) return false;
+      dropGuest(st, a.who); settle(st, env);
+      return true;
+    case "relay": // le téléphone qu'une équipe se passait s'est éteint : on répartit ceux qui restent
+      if (env.tv(uid) || !stranded(st, env.phones(), env.board())) return false;
+      st.share = sharePhones(st, env.phones(), env.board(), st.share); Object.assign(st.knows, st.share);
+      return true;
     case "mix": {
       if (st.phase !== "lobby" || !isHost) return false;
-      const all = shuffle((a.uids || []).filter((u) => env.online(u) && !env.tv(u)), env.rand), solo = all.length < 4 && !env.board();
+      keepAbsent(st, env);
+      const all = shuffle([...(a.uids || []).filter((u) => env.online(u) && !env.tv(u) && !isGuest(st, u)), ...guestsOf(st)], env.rand), solo = all.length < 4 && !env.board();
       st.players = {}; st.auto = {};
       if (!all.length) return false;
       const flip = env.rand() < 0.5 ? 1 : 0; // à nombre impair, l'équipe la plus nombreuse est aussi tirée au sort
@@ -201,13 +289,13 @@ export function apply(st, env, uid, a) {
     }
     case "duel": { // à 3 : deux Cerveaux s'affrontent, le troisième devine pour les deux
       const all = shuffle((a.uids || []).filter((u) => env.online(u) && !env.tv(u) && !isBot(st, u)), env.rand);
-      if (st.phase !== "lobby" || !isHost || all.length !== 3) return false;
+      if (st.phase !== "lobby" || !isHost || all.length !== 3 || guestsOf(st).length) return false;
       st.bots = {}; st.auto = {};
       st.players = { [all[0]]: { team: "r", role: "spy" }, [all[1]]: { team: "b", role: "spy" }, [all[2]]: { team: "x", role: "op" } };
       return true;
     }
     case "bots": { // remplit les places vides avec des robots
-      if (!isHost || st.phase !== "lobby") return false;
+      if (!isHost || st.phase !== "lobby" || guestsOf(st).length) return false;
       st.bots ||= {};
       const free = BOT_NAMES.filter((n) => !Object.values(st.bots).includes(n));
       const add = (team, role) => { const u = "bot-" + Math.floor(env.rand() * 1e9).toString(36); st.bots[u] = free.shift() || "Robot"; st.players[u] = { team, role }; };
@@ -229,13 +317,14 @@ export function apply(st, env, uid, a) {
       return true;
     case "start":
       if (!isHost || playing) return false;
+      keepAbsent(st, env);
       // on oublie les joueurs partis, pour ne pas lancer avec un Cerveau absent
       for (const u of Object.keys(st.players)) if (!env.online(u)) delete st.players[u];
       if (st.phase === "lobby") settle(st, env); else if (a.rotate) rotate(st);
       return start(st, env);
     case "lobby":
       if (!isHost || st.phase === "lobby") return false;
-      Object.assign(st, { phase: "lobby", key: null, deadline: 0, marks: {}, win: null, last: null, cover: null });
+      Object.assign(st, { phase: "lobby", key: null, deadline: 0, marks: {}, win: null, last: null, cover: null, share: {} });
       return true;
     case "cover":
       if (st.phase !== "cover" || !myTurn || p.role !== "spy" || a.tn !== st.tn || st.rev[a.i] !== "" || env.key[a.i] !== st.cover) return false;
@@ -243,13 +332,13 @@ export function apply(st, env, uid, a) {
       if (!st.win) { st.last.why = st.cover === st.ghost ? "ghost" : "bonus"; st.cover = null; st.phase = "clue"; clock(st, env); }
       return true;
     case "contest": // le Cerveau adverse refuse l'indice : le tour s'arrête et il recouvre un de ses mots
-      if (st.phase !== "guess" || !p || p.role !== "spy" || p.team === st.turn || a.tn !== st.tn) return false;
+      if (st.phase !== "guess" || st.ghost || !p || a.tn !== st.tn || (hand !== "rb" && (p.role !== "spy" || p.team === st.turn))) return false;
       st.log[st.log.length - 1].refused = true;
       endTurn(st, env, true);
-      st.whistle = { by: uid, tn: st.tn };
+      st.whistle = { by: hand ? spyOf(st, st.turn) : uid, tn: st.tn };
       return true;
     case "hurry": // sablier : l'équipe qui attend (ou la télé) presse l'autre
-      if (!["clue", "guess"].includes(st.phase) || st.ghost || st.deadline || env.now - st.since < HURRY_AFTER || (!env.tv(uid) && (!p || p.team === st.turn || p.team === "x"))) return false;
+      if (!["clue", "guess"].includes(st.phase) || st.ghost || st.deadline || env.now - st.since < HURRY_AFTER || (!env.tv(uid) && hand !== "rb" && (!p || p.team === st.turn || p.team === "x"))) return false;
       st.deadline = env.now + HURRY;
       return true;
     case "react": // petite réaction ; un Cerveau dont l'équipe cherche doit rester de marbre
@@ -262,7 +351,7 @@ export function apply(st, env, uid, a) {
       st.clue = { w: String(a.word).trim().replace(/\s+/g, " "), n };
       st.guesses = n === "∞" || n === 0 ? 99 : n + 1;
       st.tried = 0; st.phase = "guess"; st.marks = {}; st.tn++;
-      st.log.push({ team: st.turn, by: uid, ...st.clue, hits: [] });
+      st.log.push({ team: st.turn, by: hand ? spyOf(st, st.turn) : uid, ...st.clue, hits: [] });
       clock(st, env);
       return true;
     }
@@ -275,7 +364,8 @@ export function apply(st, env, uid, a) {
       if (st.phase !== "guess" || !myTurn || p.role !== "op" || a.tn !== st.tn || st.rev[a.i] !== "") return false;
       for (const u of Object.keys(st.marks)) if (st.marks[u] === a.i) delete st.marks[u];
       st.tried++;
-      if (flip(st, env, a.i, uid) !== st.turn) { if (!st.win) endTurn(st, env); } else if (!st.win && --st.guesses <= 0) endTurn(st, env);
+      // sur un téléphone partagé, on ne sait pas qui a touché le mot (« # »), sauf s'il n'y a qu'un Indic
+      if (flip(st, env, a.i, !hand ? uid : opsOf(st, st.turn).length === 1 ? opsOf(st, st.turn)[0] : "#") !== st.turn) { if (!st.win) endTurn(st, env); } else if (!st.win && --st.guesses <= 0) endTurn(st, env);
       return true;
     case "pass":
       if (st.phase !== "guess" || !myTurn || p.role !== "op" || a.tn !== st.tn || !st.tried) return false;
@@ -318,7 +408,8 @@ export function botMove(st, env) {
 }
 
 // Le palmarès de fin de manche, tiré du journal des indices.
-export function awards(st, isTv = () => false) {
+export function awards(st, tv = () => false) {
+  const isTv = (u) => u === "#" || tv(u);
   const out = [], good = {}, tour = {}, gift = {}, add = (o, u) => { if (u && !isTv(u)) o[u] = (o[u] || 0) + 1; };
   let best = null, killer = null;
   for (const l of st.log || []) {

@@ -14,9 +14,10 @@ export function bossOf(members, host) {
 export function makeHost(net, code, getMembers, botDelay = 2200) {
   let st = null, key = null, active = false, busy = false, last = 0, botAt = 0, botFor = "";
   const acts = {}, unsub = {};
-  const online = (u) => { if (st && E.isBot(st, u)) return true; const m = getMembers()[u]; return !!m && m.online !== false; };
+  const online = (u) => { if (st && (E.isBot(st, u) || E.isGuest(st, u))) return true; const m = getMembers()[u]; return !!m && m.online !== false; };
   const tv = (u) => isTv(getMembers()[u]);
-  const env = () => ({ tv, board: () => Object.values(getMembers()).some((m) => isTv(m) && m.online !== false), boss: (u) => tv(u) || u === bossOf(getMembers(), net.uid), now: net.now(), rand: Math.random, online, key });
+  const phones = () => Object.keys(getMembers()).filter((u) => on(getMembers()[u]) && !tv(u)), nameOf = (u) => (tv(u) ? "" : (getMembers()[u] || {}).name);
+  const env = () => ({ tv, phones, nameOf, board: () => Object.values(getMembers()).some((m) => isTv(m) && m.online !== false), boss: (u) => tv(u) || u === bossOf(getMembers(), net.uid), now: net.now(), rand: Math.random, online, key });
   const write = () => { st.seq++; net.writeState(code, st).catch((e) => console.error("écriture", e)); };
   const inGame = () => E.isPlaying(st);
 

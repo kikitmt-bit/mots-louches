@@ -1,13 +1,13 @@
 """Teste tout dans Chrome, sans toucher à Firebase. Captures dans tests/captures/.
 Usage : python tests/test.py              (toutes les parties, en même temps)
-        python tests/test.py quatre tele  (seulement celles-là : moteur, quatre, reprise, duo, bots, tele, tablette, duel)"""
+        python tests/test.py quatre tele  (seulement celles-là : moteur, quatre, reprise, duo, bots, tele, tablette, duel, partage, seul, relais)"""
 import functools, http.server, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "captures"; OUT.mkdir(exist_ok=True)
-PARTS = ["tele", "quatre", "reprise", "bots", "moteur", "duo", "tablette", "duel"] # les plus longues d'abord
+PARTS = ["tele", "quatre", "reprise", "bots", "moteur", "duo", "tablette", "duel", "partage", "seul", "relais"] # les plus longues d'abord
 
 if len(sys.argv) != 2: # chaque partie dans son propre processus, trois à la fois (au-delà, 8 Go de mémoire ne suivent plus)
     from concurrent.futures import ThreadPoolExecutor
@@ -102,6 +102,41 @@ SIM = """async () => {
     const x = E.teamOf(st, 'x')[0]; for (let k = 0; k < 2 && st.phase !== 'end'; k++) { go(E.spyOf(st, st.turn), { t: 'clue', word: 'xyzzy', n: 1 }); ok(go(x, { t: 'guess', i: st.rev.indexOf(''), tn: st.tn }), 'indic du duel'); if (st.phase === 'guess') go(x, { t: 'pass', tn: st.tn }); }
     st.phase = 'end'; go('a', { t: 'start', rotate: true }); ok(E.teamOf(st, 'x')[0] !== x && E.teamOf(st, 'x').length === 1, 'rotation du duel');
     go('a', { t: 'lobby' }); go('d', { t: 'seat', auto: true }); ok(!E.teamOf(st, 'x').length && E.teamOf(st, 'r').length === 2 && E.teamOf(st, 'b').length === 2, 'quatrième joueur après un duel'); }
+  // téléphones partagés : de 2 à 9 joueurs, de 1 à 9 téléphones, avec ou sans télé ; il y a toujours un téléphone (et un seul rôle) pour jouer, jusqu'au bout
+  for (let k = 0; k < 1500; k++) {
+    const n = 2 + k % 8, np = 1 + Math.floor(Math.random() * Math.min(n, 4)), board = k % 5 === 0, off = new Set(), members = Object.fromEntries(Array.from({ length: np }, (_, i) => ['p' + i, 'Nom' + i]));
+    const st = E.newRoom(), env = { boss: (u) => u === 'p0', tv: (u) => u === 'tv', board: () => board, phones: () => Object.keys(members).filter((u) => !off.has(u)), nameOf: (u) => members[u], now: 0, rand: Math.random, online: (u) => E.isGuest(st, u) || (u in members && !off.has(u)), key: null };
+    const go = (u, a) => E.apply(st, env, u, a), label = `${n} joueurs, ${np} téléphones${board ? ', télé' : ''}`;
+    go('p0', { t: 'seat', auto: true });
+    ok(go('p0', { t: 'guest', names: Array.from({ length: n - 1 }, (_, i) => 'Nom' + (i + 1)) }), 'inscription'); ok(!go('p0', { t: 'guest', names: ['nom1', ' '] }), 'inscrit deux fois');
+    for (let i = 1; i < np; i++) ok(go('p' + i, { t: 'seat', auto: true }), 'arrivée avec son téléphone');
+    ok(Object.keys(st.players).length === n && Object.keys(st.guests).length === n - np, 'compté deux fois : ' + label);
+    if (np === n) continue;
+    ok(go('p0', { t: 'mix', id: 7, uids: Object.keys(members) }) && Object.keys(st.players).length === n, 'tirage ' + label);
+    if (np > 1 && k % 3 === 0) { off.add('p1'); }
+    for (let round = 0; round < 2; round++) {
+      ok(go('p0', { t: 'start', rotate: round > 0 }), 'lancement ' + label); ok(Object.keys(st.players).length === n, 'joueur perdu en route ' + label); ok(n < 4 ? st.ghost : !st.ghost, 'fantôme ' + label);
+      if (!E.isPlaying(st)) break;
+      ok(Object.keys(st.knows).every((u) => u in members) && Object.keys(st.knows).every((u) => st.share[u] || st.players[u].role === 'spy'), 'grille secrète chez un autre ' + label);
+      const teams = Object.values(st.share).join(''); ok(new Set(teams).size === teams.length, 'deux téléphones pour une équipe ' + label);
+      let j = 0, cut = false;
+      while (st.phase !== 'end' && j++ < 400) {
+        ok(cut || !E.stranded(st, env.phones(), board), 'personne ne peut jouer ' + label);
+        if (j === 6 && np > 2) { const l = Object.keys(st.share).find((u) => u !== 'p0'); if (l && !off.has(l)) { off.add(l); cut = true; if (E.stranded(st, env.phones(), board)) ok(go('p0', { t: 'relay' }) && !E.stranded(st, env.phones(), board), 'relais ' + label); else ok(!go('p0', { t: 'relay' }), 'relais inutile'); } }
+        if (E.stranded(st, env.phones(), board)) { ok(go('p0', { t: 'relay' }), 'relais ' + label); continue; }
+        const role = st.phase === 'guess' ? 'op' : 'spy', u = env.phones().find((x) => { const a = E.actor(st, x); return a && a.team === st.turn && a.role === role; }) || 'tv', no = env.phones().filter((x) => { const a = E.actor(st, x); return !a || a.team !== st.turn || a.role !== role; });
+        const free = st.rev.map((x, i) => x ? -1 : i).filter((i) => i >= 0), i = free[Math.floor(Math.random() * free.length)], a = st.phase === 'cover' ? { t: 'cover', i: env.key.findIndex((x, q) => x === st.cover && !st.rev[q]), tn: st.tn } : st.phase === 'clue' ? { t: 'clue', word: 'xyzzy', n: 1 } : { t: 'guess', i, tn: st.tn };
+        for (const x of no) ok(!go(x, a), 'joue à la place des autres ' + label);
+        if (st.phase === 'guess' && st.share[u] === 'rb' && Math.random() < 0.1) { const w = st.turn; ok(go(u, { t: 'contest', tn: st.tn }) && st.turn !== w && st.whistle.by === E.spyOf(st, st.turn), 'indice refusé ' + label); stat.refusPartage = (stat.refusPartage || 0) + 1; continue; }
+        ok(go(u, a), a.t + ' refusé ' + label);
+      }
+      ok(st.phase === 'end', 'sans fin ' + label); ok(E.awards(st, (u) => u === 'tv').every((x) => st.players[x.u]), 'palmarès sans nom'); stat.partage = (stat.partage || 0) + 1; off.clear();
+    }
+  }
+  { const st = E.newRoom(), env = { boss: () => true, tv: () => false, board: () => false, phones: () => ['a'], nameOf: () => 'Ana', now: 0, rand: Math.random, online: () => true, key: null }, go = (u, a) => E.apply(st, env, u, a), id = (n) => Object.keys(st.guests).find((g) => st.guests[g] === n);
+    go('a', { t: 'seat', auto: true }); go('a', { t: 'bots' }); go('a', { t: 'guest', names: ['Ben', 'Cléo', 'Dan', 'Eve'] }); ok(!Object.keys(st.bots).length && !go('a', { t: 'bots' }), 'robots avec des joueurs sans téléphone');
+    ok(go('a', { t: 'seat', who: id('Ben'), team: 'b', role: 'spy' }) && E.spyOf(st, 'b') === id('Ben') && go('a', { t: 'seat', who: id('Cléo'), team: 'b', role: 'spy' }) && E.spyOf(st, 'b') === id('Cléo'), 'choisir un Cerveau sans téléphone');
+    ok(go('a', { t: 'noguest', who: id('Dan') }) && !id('Dan') && Object.keys(st.players).length === 4 && !go('a', { t: 'noguest', who: 'a' }), 'retirer un joueur'); }
   { const st = E.newRoom(); st.words = ['Princesse', 'Tour Eiffel', 'Rat', ...Array(22).fill('Zut')]; st.rev = Array(25).fill('');
     ok(E.clueProblem(st, 'princesses') && E.clueProblem(st, 'eiffel') && E.clueProblem(st, 'New York') && !E.clueProblem(st, 'château'), 'indices interdits');
     ok(E.clueWarn(st, 'prince') === 'Princesse' && !E.clueWarn(st, 'carat') && !E.clueWarn(st, 'fromage'), 'indices trop proches'); st.opts.loose = true; ok(!E.clueProblem(st, 'New York') && E.clueProblem(st, 'La tour Eiffel'), 'indices à rallonge'); }
@@ -156,6 +191,9 @@ with sync_playwright() as p:
         i = spy.locator(f".card.key-{kind}:not(.rev)").first.get_attribute("data-i"); calm(op)
         op.click(f'.card[data-i="{i}"]'); op.wait_for_selector("[data-do=guess]"); op.wait_for_timeout(200); return op
 
+    def add(pg, names):
+        for n in names: pg.fill("#in-guest", n); pg.keyboard.press("Enter")
+
     if PART == "moteur":
         a = player("Alice", None, ctx()); r = a.evaluate(SIM); print(r); assert not r["bad"], r["bad"]
         # tous les sons se fabriquent, s'entendent, et ne saturent pas
@@ -168,7 +206,7 @@ with sync_playwright() as p:
 
     if PART == "quatre":
         c = ctx(); a = player("Alice", None, c)
-        assert "par joueur" in a.inner_text("#btn-create"); a.click("#btn-tele"); assert "facultatif" in a.inner_text("#dlg-in"), "la télé doit être annoncée facultative"; a.click("#dlg [data-do=close]"); a.click("#btn-create"); assert "prénom" in a.inner_text("#home-msg")
+        assert "1 téléphone suffit" in a.inner_text("#btn-create"); a.click("#btn-tele"); assert "facultatif" in a.inner_text("#dlg-in"), "la télé doit être annoncée facultative"; a.click("#dlg [data-do=close]"); a.click("#btn-create"); assert "prénom" in a.inner_text("#home-msg")
         vp = a.viewport_size
         for w, h in ((320, 568), (360, 640), (vp["width"], vp["height"])): # même avec le message d'erreur, rien ne déborde et Mémé se voit en entier
             a.set_viewport_size({"width": w, "height": h}); a.wait_for_timeout(1000)
@@ -288,6 +326,66 @@ with sync_playwright() as p:
         c2 = ctx(1180, 820, 1); tb = player("tele", None, c2, "&tele"); tb.click("#btn-create"); tb.wait_for_selector("#lobby:not([hidden])"); cd = tb.inner_text("#lobby-code")
         u = [join(n, cd, c2) for n in ("Eva", "Luc")]; seat(u[0], "r:spy"); seat(u[1], "b:spy"); tb.click("[data-do=start]:not([disabled])"); tb.wait_for_selector(".card"); calm(tb)
         s = next(z for z in u if z.locator("#clue-form").count()); clue(s, "ailleurs", 1); tb.wait_for_selector(".clueword"); calm(tb); tb.locator(".card:not(.rev)").first.click(); tb.click("[data-do=guess]"); tb.wait_for_selector(".card.rev"); print("tablette et deux téléphones : ok")
+        # la tablette, un seul téléphone et des joueurs qui n'en ont pas : les deux Cerveaux se passent le téléphone
+        c3 = ctx(1180, 820, 1); tb = player("tele", None, c3, "&tele"); tb.click("#btn-create"); tb.wait_for_selector("#lobby:not([hidden])"); k = join("Eva", tb.inner_text("#lobby-code"), c3); k.set_viewport_size({"width": 375, "height": 667}); add(k, ["Luc", "Ana", "Max"])
+        tb.wait_for_function("document.querySelectorAll('.team .p').length === 4"); shot(tb, "15-tablette-salon"); tb.click("[data-do=start]:not([disabled])"); k.wait_for_selector("#gate:not([hidden])"); calm(k); k.click("#gate [data-do=open]"); clue(k, "ailleurs", 1); tb.wait_for_selector(".clueword"); calm(tb)
+        assert tb.locator("[class*=key-]").count() == 0 and k.locator("[class*=key-]").count() == 0, "la grille secrète fuit"; tb.locator(".card:not(.rev)").first.click(); tb.click("[data-do=guess]"); tb.wait_for_selector(".card.rev"); shot(tb, "15-tablette-partie"); print("tablette, un téléphone et quatre joueurs : ok")
+
+    def flip(q): # retourne le premier mot encore caché, et attend de le voir retourné
+        calm(q); c = q.locator(".card:not(.rev)").first; i = c.get_attribute("data-i"); c.click(); q.click("[data-do=guess]"); q.wait_for_selector(f'.card.rev[data-i="{i}"]')
+    def finish(ph, label): # joue jusqu'au bout avec les téléphones ouverts ; renvoie le nombre de passages de main en main
+        gates = 0
+        for _ in range(400):
+            for q in ph:
+                if q.locator("#dlg[open]").count(): return gates
+                if q.locator("#gate:not([hidden])").count():
+                    assert q.locator("[class*=key-]").count() == 0, "la grille secrète est visible derrière l'écran de passage"; q.click("#gate [data-do=open]"); q.wait_for_selector("#gate", state="hidden"); q.wait_for_selector(".card.key-k"); gates += 1
+                if q.locator(".card.can").count(): calm(q); q.locator(".card.can").first.click(force=True); q.wait_for_timeout(250)
+                elif q.locator("#clue-form").count(): calm(q); clue(q, "zigouigoui", 1); q.wait_for_selector("#clue-form", state="detached")
+                elif "retournez-le" in q.inner_text("#g-bar") or "pour le proposer" in q.inner_text("#g-bar"):
+                    assert q.locator(".card:not(.rev)[class*=key-]").count() == 0, "les Indics voient la grille secrète"
+                    flip(q)
+                elif q.locator("[data-do=pass]").count(): t = turn(q); q.click("[data-do=pass]"); q.wait_for_function(f"document.body.dataset.turn !== '{t}'")
+            ph[0].wait_for_timeout(60)
+        raise AssertionError("la partie ne finit pas : " + label)
+    if PART == "seul": # sept joueurs, un seul téléphone
+        a = create("Kiki", ctx(), "&rapide"); assert "Un seul téléphone suffit" in a.inner_text("#phones"); shot(a, "13-seul-salon-vide")
+        add(a, ["Berta", "Tom", "Mao", "Mat", "Zoé", "Luc"]); a.wait_for_function("document.querySelectorAll('.team .p').length === 7"); assert "7 joueurs, 1 téléphone" in a.inner_text("#phones")
+        add(a, ["berta"]); a.wait_for_selector("#toast:not([hidden])"); a.fill("#in-guest", ""); assert a.locator(".team .p").count() == 7; shot(a, "13-seul-salon")
+        a.locator("[data-guest]").first.click(); a.wait_for_selector("#dlg[open]"); shot(a, "13-seul-joueur"); a.click("#dlg [data-do=close]")
+        assert a.evaluate("document.documentElement.scrollWidth <= innerWidth"), "le salon déborde"
+        a.click("[data-do=mix]"); a.wait_for_selector("#draw .tk"); a.wait_for_selector("#draw", state="hidden"); a.wait_for_function("document.querySelectorAll('.team .p').length === 7"); shot(a, "13-seul-tire"); a.click("[data-do=start]:not([disabled])")
+        a.wait_for_selector("#gate:not([hidden])"); calm(a); shot(a, "13-seul-passe")
+        for n, w, h in [("petit", 320, 568), ("paysage", 740, 360)]: a.set_viewport_size({"width": w, "height": h}); shot(a, f"13-seul-passe-{n}"); assert a.evaluate("(() => { const r = document.querySelector('#gate [data-do=open]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"), "bouton hors de l'écran"
+        a.set_viewport_size({"width": 375, "height": 667}); a.reload(); a.wait_for_selector("#gate:not([hidden])"); print("rechargée en pleine manche : la grille reste cachée, ok")
+        a.click("#gate [data-do=open]"); a.wait_for_selector("#clue-form"); shot(a, "13-seul-cerveau"); clue(a, "zigouigoui", 1); a.wait_for_selector(".clueword"); assert a.locator("[class*=key-]").count() == 0; calm(a); shot(a, "13-seul-indics")
+        n = finish([a], "sept joueurs, un téléphone"); a.wait_for_timeout(500); shot(a, "13-seul-fin"); print(f"sept joueurs avec un seul téléphone : partie finie, {n + 1} passages, ok")
+        a.click("#dlg [data-do=rotate]"); a.wait_for_selector("#gate:not([hidden])"); print("revanche : ok")
+
+    if PART == "partage": # sept joueurs, deux téléphones, un par équipe
+        c = ctx(); a = create("Kiki", c, "&rapide"); code = a.inner_text("#lobby-code"); add(a, ["Berta", "Tom", "Mao", "Mat", "Zoé", "Luc"]); a.wait_for_function("document.querySelectorAll('.team .p').length === 7")
+        b = join("Berta", code, c, "&rapide"); a.wait_for_function("document.querySelector('#phones').textContent.includes('7 joueurs, 2 téléphones')"); assert a.locator(".team .p").count() == 7, "Berta est comptée deux fois"; shot(a, "14-deux-salon"); shot(b, "14-deux-salon-b")
+        for k in range(4): # quatre tirages : chaque équipe a toujours son téléphone, même si Kiki et Berta tombent ensemble
+            a.click("[data-do=mix]"); a.wait_for_selector("#draw .tk"); a.wait_for_selector("#draw", state="hidden"); a.click("[data-do=start]:not([disabled])")
+            for q in (a, b): q.wait_for_selector("#game:not([hidden])") # la manche d'avant reste dans la page, cachée
+            mids = [q.inner_text("#g-mid") for q in (a, b)]; assert all(sum(t in m for m in mids) == 1 for t in ("Moustaches", "Binocles")), mids
+            if k == 3: break
+            [q.click("#gate [data-do=open]") for q in (a, b) if q.locator("#gate:not([hidden])").count()]; calm(a); a.click("[data-do=menu] >> visible=true"); a.click("#dlg [data-do=lobby]"); a.click("#ask [data-do=yes]"); a.wait_for_selector("#lobby:not([hidden])"); b.wait_for_selector("#lobby:not([hidden])")
+        [(calm(q), shot(q, f"14-deux-{i}")) for i, q in enumerate((a, b))]
+        n = finish([a, b], "sept joueurs, deux téléphones"); print(f"sept joueurs avec deux téléphones : partie finie, {n} passages, ok")
+
+    if PART == "relais": # un des deux téléphones s'éteint en pleine manche : on continue sur l'autre
+        c = ctx(); a = create("Kiki", c, "&rapide"); code = a.inner_text("#lobby-code"); add(a, ["Berta", "Tom", "Mao", "Mat"]); a.wait_for_function("document.querySelectorAll('.team .p').length === 5"); b = join("Berta", code, c, "&rapide")
+        a.wait_for_function("document.querySelector('#phones').textContent.includes('2 téléphones')"); a.click("[data-do=start]:not([disabled])"); a.wait_for_selector(".card"); b.wait_for_selector(".card"); b.close()
+        for _ in range(100):
+            if a.locator("#dlg[open]").count(): a.click("#dlg [data-do=start]"); a.wait_for_selector("#gate:not([hidden])"); break # Mémé a déjà tiré : la revanche se joue sur le téléphone qui reste
+            if a.locator("[data-do=relay]").count(): shot(a, "14-deux-relais"); a.click("[data-do=relay]"); a.wait_for_selector("[data-do=relay]", state="detached"); break
+            if a.locator("#gate:not([hidden])").count(): a.click("#gate [data-do=open]"); a.wait_for_selector("#clue-form"); clue(a, "zigouigoui", 1); a.wait_for_selector("#clue-form", state="detached")
+            elif "retournez-le" in a.inner_text("#g-bar"): flip(a)
+            elif a.locator("[data-do=pass]").count(): a.click("[data-do=pass]")
+            a.wait_for_timeout(100)
+        else: raise AssertionError("le téléphone éteint bloque la partie")
+        a.wait_for_function("document.querySelector('#g-mid')?.textContent.includes('Au tour des')"); finish([a], "relais"); assert a.locator("#dlg[open]").count(); print("un téléphone s'éteint, la partie se finit sur l'autre : ok")
 
     if PART == "bots":
         s = player("Solo", None, ctx(), "&rapide"); s.fill("#in-name", "Solo"); s.click("#btn-create"); s.wait_for_selector('[data-seat="r:op"][aria-pressed=true]'); s.click("[data-do=bots]")

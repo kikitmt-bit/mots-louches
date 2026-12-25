@@ -30,7 +30,7 @@
   <form id="home-form" class="stack" novalidate>
     <div><label for="in-name" class="noname">Ton prénom</label>
     <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done" placeholder="Ton prénom"></div>
-    <button type="button" id="btn-create" class="btn">Créer une partie<small>un téléphone par joueur, 2 au moins</small></button>
+    <button type="button" id="btn-create" class="btn">Créer une partie<small>1 téléphone suffit, 2 conseillés</small></button>
     <p class="or">ou rejoins une partie</p>
     <div class="row" id="code-row">
       <div class="grow" id="code-cell"><input id="in-code" class="code" aria-label="Code de la partie" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE"></div>
@@ -44,14 +44,20 @@
 
 <main id="lobby" class="screen" hidden>
   <header class="bar"><button class="pill" data-do="quit" data-ic="back">Quitter</button><button class="pill" data-do="rules" data-ic="help">Comment on joue ?</button></header>
+  <section id="add">
+    <h2>Qui joue ?</h2>
+    <form id="add-form" class="row" novalidate><input id="in-guest" class="grow" aria-label="Prénom d'un joueur" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Prénom d'un joueur"><button class="btn">Ajouter</button></form>
+    <div id="names"></div>
+    <p id="phones" class="small" aria-live="polite"></p>
+  </section>
   <section class="invite">
     <div><p class="small">Code de la partie</p><p id="lobby-code" class="bigcode"></p>
-    <button class="btn small-btn" data-do="share" data-ic="share">Inviter</button><p class="howto">Scannez avec vos téléphones, écrivez votre prénom, c'est parti.</p></div>
+    <button class="btn small-btn" data-do="share" data-ic="share">Inviter</button><p class="howto">Scannez avec un téléphone et écrivez votre prénom. Pas de téléphone ? Un autre joueur vous ajoute depuis le sien.</p></div>
     <div id="qr"></div>
   </section>
-  <div id="tvlink"></div>
   <section id="teams" class="teams"></section>
   <div id="benched" class="small"></div>
+  <div id="tvlink"></div>
   <details id="opts"><summary>Réglages <span id="opts-sum"></span></summary>
     <div class="stack">
       <fieldset id="o-packs"></fieldset>
@@ -70,6 +76,7 @@
   <div id="g-clue" aria-live="polite"></div>
   <div id="grid"></div>
   <footer id="g-bar"></footer>
+  <div id="gate" hidden></div>
 </main>
 
 <div id="dodo" aria-hidden="true"></div>
