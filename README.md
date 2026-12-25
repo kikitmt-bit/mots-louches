@@ -7,6 +7,8 @@ En ligne : https://kikitmt-bit.github.io/mots-louches/ · Sur une télé ou une 
 
 - **Télé ou tablette** (`?tele`) : l'écran est un membre du salon au nom réservé `#tele` (`js/host.js`). Il montre le plateau, fait les sons et la musique, ne reçoit jamais la grille secrète, et les Indics peuvent y toucher les mots : seuls les deux Cerveaux ont besoin d'un téléphone. S'il est l'hôte, le « chef » qui lance et règle la partie est le premier téléphone arrivé (`bossOf`).
 - **Règles ajoutées d'après le livret** : indice refusé par le Cerveau adverse (il recouvre un de ses mots, phase `cover`), sablier lancé par l'équipe qui attend, fantôme joué par le Cerveau et score à 2, duel à 3 (équipe `x`), rotation des Cerveaux, noms composés en option.
+- **Les mots** : « toute la famille » au départ ; les mots coquins viennent avec l'option « Avec piment », retenue sur le téléphone. Une grille ne contient jamais deux mots qui se ressemblent (Baguette et Baguette magique).
+- **À 2 ou 3** (équipe fantôme) ou en duel, les textes, les règles et la fin s'adressent à la personne ou à l'équipe qui joue vraiment : `soloOp`, `st.ghost` dans `js/main.js`.
 
 - `js/engine.js` : les règles. `js/words.js` : le dictionnaire, rangé par familles (règles pour ajouter un mot en tête du fichier).
 - `js/host.js` : l'arbitre. Un seul téléphone applique les règles ; s'il disparaît, un autre prend le relais.

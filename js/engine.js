@@ -8,7 +8,7 @@ export const other = (t) => (t === "r" ? "b" : "r");
 export const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase().trim();
 
 export function newRoom() {
-  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, bots: {}, opts: { family: false, timer: 0, custom: [], loose: false }, auto: {}, brains: {}, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
+  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", players: {}, bots: {}, opts: { family: true, timer: 0, custom: [], loose: false }, auto: {}, brains: {}, score: { r: 0, b: 0 }, used: [], done: {}, first: null };
 }
 
 export function shuffle(a, rand = Math.random) {
@@ -68,7 +68,7 @@ function rotate(st) {
 }
 
 // Tire 25 mots au hasard dans tout le dictionnaire, en mélangeant les familles (3 au plus par famille)
-// et en dosant le piment (3 au plus, aucun en version famille). Les mots déjà vus dans ce salon passent en dernier.
+// et en dosant le piment (3 au plus, aucun sans l'option). Jamais deux mots qui se ressemblent dans la même grille (Baguette et Baguette magique, Dent et Dentiste). Les mots déjà vus dans ce salon passent en dernier.
 export const ALL = Object.entries(CATS).flatMap(([cat, c]) => (c.words).map((w) => ({ w, cat, spicy: !!c.spicy })));
 export function drawWords(opts, used = [], rand = Math.random) {
   const seen = new Set(used.map(norm)), taken = new Set(), out = [], per = {};
@@ -79,7 +79,7 @@ export function drawWords(opts, used = [], rand = Math.random) {
   const order = [...shuffle(pool.filter((x) => !seen.has(norm(x.w))), rand), ...shuffle(pool.filter((x) => seen.has(norm(x.w))), rand)];
   for (const strict of [true, false]) for (const x of order) {
     if (out.length >= 25) break;
-    if (taken.has(norm(x.w)) || (x.spicy && spicy >= SPICY_MAX) || (strict && (per[x.cat] || 0) >= PER_CAT)) continue;
+    if (taken.has(norm(x.w)) || (x.spicy && spicy >= SPICY_MAX) || out.some((w) => alike(w, x.w)) || (strict && (per[x.cat] || 0) >= PER_CAT)) continue;
     add(x.w); per[x.cat] = (per[x.cat] || 0) + 1; if (x.spicy) spicy++;
   }
   return shuffle(out, rand);
@@ -104,10 +104,9 @@ export function clueProblem(st, word) {
   return null;
 }
 // Un indice qui ressemble trop à un mot de la table (Prince / Princesse) : on prévient, sans interdire.
-export function clueWarn(st, word) {
-  const near = (a, b) => { const [s, l] = a.length < b.length ? [a, b] : [b, a]; let k = 0; while (k < s.length && s[k] === l[k]) k++; return s.length > 3 && (l.includes(s) || (k >= 5 && k >= s.length * 0.65)); };
-  return st.words.find((x, i) => !st.rev[i] && partsOf(x).some((p) => partsOf(word).some((q) => near(stem(p), stem(q))))) || null;
-}
+const near = (a, b) => { const [s, l] = a.length < b.length ? [a, b] : [b, a]; let k = 0; while (k < s.length && s[k] === l[k]) k++; return s.length > 3 && (l.includes(s) || (k >= 5 && k >= s.length * 0.65)); };
+const alike = (x, y) => partsOf(x).some((p) => partsOf(y).some((q) => near(stem(p), stem(q))));
+export const clueWarn = (st, word) => st.words.find((x, i) => !st.rev[i] && alike(x, word)) || null;
 
 function start(st, env) {
   if (startProblem(st, env.board())) return false;

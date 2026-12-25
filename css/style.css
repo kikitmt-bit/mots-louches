@@ -235,6 +235,8 @@ dialog[open]{animation:fen .35s cubic-bezier(.2,1.300,.4,1)}
 .pg h2{text-wrap:balance}.pg p{font-size:18px}.pg small{font-size:16px}
 .demo{background:var(--grain),var(--sun);border:var(--line);border-radius:18px;min-height:214px;padding:16px 10px 14px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;overflow:hidden}
 .demo .lineup{width:100%}.demo .lineup>*{width:23%}.demo .lineup.one>*{width:200px;margin:0 0 -16px}
+.demo .fantome>:nth-child(n+3){opacity:.4;filter:grayscale(.5)}
+#g-bar .grow,.why{text-wrap:balance}
 .demo.night{background:var(--noir);justify-content:flex-end;padding-bottom:0}
 .demo.night .lineup>*{animation:dandine 1.200s ease-in-out infinite alternate;transform-origin:50% 100%}
 .mcs{display:flex;gap:7px;justify-content:center;width:100%}
@@ -269,6 +271,7 @@ dialog.fin{width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none
 .fin .why{font-size:19px;font-weight:700}
 .fin .prizes{width:100%;background:var(--grain),var(--paper);color:var(--ink);border:var(--line);border-radius:18px;padding:12px 14px;text-align:left}
 .fin .tally{justify-content:center}.fin .tally span{border:var(--line);padding:5px 14px;font-size:26px}
+.tally em{font:700 .72em var(--cond);text-transform:uppercase}
 .fin .tally small{line-height:1.1;font-weight:700}
 .fin .played{width:100%}.fin .played summary{justify-content:center}.fin .hist{background:var(--paper);color:var(--ink);border:var(--line);border-radius:18px;padding:14px;text-align:left}.played h3{display:none}
 .bas{position:sticky;bottom:0;width:100vw;margin:auto calc(50% - 50vw) 0;padding:18px max(18px,calc(50vw - 262px)) max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:center}

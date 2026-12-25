@@ -33,6 +33,7 @@ const playing = () => E.isPlaying(st);
 const myTurn = () => playing() && (mine().team === st.turn || mine().team === "x");
 const canPick = () => st.phase === "guess" && (TELE || (myTurn() && mine().role === "op"));
 const canAim = () => st.phase === "clue" && myTurn() && mine().role === "spy";
+const soloOp = () => { const l = E.opsOf(st, safe(st.turn)); return !hasTv() && l.length === 1 ? l[0] : null; }; // une seule personne devine : on lui parle à elle, pas à « l'équipe »
 const canCover = () => st.phase === "cover" && myTurn() && mine().role === "spy";
 const present = () => ({ players: Object.fromEntries(Object.entries(st.players).filter(([u]) => online(u))) });
 const problem = () => E.startProblem(present(), hasTv());
@@ -63,7 +64,7 @@ async function enter(create) {
       do c = Array.from({ length: 4 }, () => abc[Math.floor(Math.random() * abc.length)]).join(""); while (await net.getMeta(c));
       await net.createRoom(c);
       await net.joinRoom(c, { name: n, joined: Date.now() });
-      const s = E.newRoom(); s.opts.custom = E.cleanCustom(store.get("custom") || "");
+      const s = E.newRoom(); s.opts.custom = E.cleanCustom(store.get("custom") || ""); s.opts.family = !store.get("piment");
       await net.writeState(c, s);
     } else {
       if (!(await net.getMeta(c))) { say(`Aucune partie avec le code ${c}.`); store.set(ROOM, null); return; }
@@ -142,6 +143,7 @@ setInterval(() => {
 const LINES = {
   ok: ["Bien vu !", "Quel flair !", "Trop fort.", "Les doigts dans le nez."],
   wrong: ["Cadeau pour l'équipe d'en face.", "Ils vous remercient.", "Aïe aïe aïe."],
+  fant: ["Cadeau pour le fantôme.", "Le fantôme vous remercie.", "Aïe aïe aïe."],
   n: ["Il cherchait juste la plage.", "Il voulait une photo.", "Perdu, comme vous."],
 };
 let flashT, holding = false, queue = [], susp = null;
@@ -165,7 +167,7 @@ function nextState() {
 function flash(l, team, after, eveil) {
   const t = safe(l.t), f = $("#flash"), el = $("#grid").children[l.i], r = el && el.getBoundingClientRect();
   const pick = (a) => a[l.tn % a.length], ok = l.by && t === team, cur = st.log[st.log.length - 1];
-  const sub = !l.by ? (l.why === "bonus" ? "Un mot recouvert, c'est cadeau." : "L'équipe fantôme a trouvé un mot.") : t === "k" ? "Elle s'est réveillée. C'est perdu !" : t === "n" ? pick(LINES.n) : ok ? pick(LINES.ok) : pick(LINES.wrong);
+  const sub = !l.by ? (l.why === "bonus" ? "Un mot recouvert, c'est cadeau." : "L'équipe fantôme a trouvé un mot.") : t === "k" ? "Elle s'est réveillée. C'est perdu !" : t === "n" ? pick(LINES.n) : ok ? pick(LINES.ok) : pick(st.ghost ? LINES.fant : LINES.wrong);
   sfx(t === "k" ? "meme" : t === "n" ? "meh" : ok ? "good" : l.by ? "bad" : "flip", ok && cur ? cur.hits.filter((h) => h.t === team).length - 1 : 0);
   buzz(t === "k" ? [40, 700, 40, 180, 40, 500, 700] : ok ? 40 : [80, 60, 80]);
   clearTimeout(flashT);
@@ -195,7 +197,7 @@ function onState(p) {
   else if (st.phase === "end" && endSeen !== st.gid && $("#flash").hidden) endDialog();
   else if (newRound) {
     const me = mine();
-    play("mine"); announce(TELE || !me.team ? `Les ${team} commencent` : me.role === "spy" ? "Tu es le Cerveau" : "Tu es Indic", TELE || !me.team ? "25 mots sur la table" : me.team === "x" ? "pour les deux équipes" : `chez les ${T[me.team]}`, me.team === "b" || me.team === "r" ? me.team : safe(st.turn), TELE || !me.team || me.team === "x" ? heads(safe(st.turn)) : pic(uid(), me.team));
+    play("mine"); announce(TELE || !me.team ? `Les ${team} commencent` : me.role === "spy" ? "Tu es le Cerveau" : "Tu es Indic", TELE || !me.team ? "25 mots sur la table" : me.team === "x" ? "pour les deux équipes" : st.ghost ? "contre l'équipe fantôme" : `chez les ${T[me.team]}`, me.team === "b" || me.team === "r" ? me.team : safe(st.turn), TELE || !me.team || me.team === "x" ? heads(safe(st.turn)) : pic(uid(), me.team));
   } else if (p && st.whistle && st.whistle.tn !== (p.whistle && p.whistle.tn)) { sfx("whistle"); announce("Indice refusé !", `${plain(st.whistle.by)} a sifflé la faute`, safe(st.turn), pic(st.whistle.by, (st.players[st.whistle.by] || {}).team)); }
   else if (swap) call();
   if (p && p.phase === "clue" && st.phase === "guess") {
@@ -232,7 +234,7 @@ function teamHtml(t) {
   const btn = (role, text, off) => (TELE ? "" : `<button data-seat="${t}:${role}" aria-pressed="${on(role)}" ${off ? "disabled" : ""}>${on(role) ? "C'est toi" : text}</button>`);
   return `<div class="team ${t}"><span class="wm">${badge(t)}</span><h2>${badge(t)}${T[t]}</h2>
     <div class="role"><p>Le Cerveau</p><div class="who">${spy ? who(spy, t) : `<i>${n ? "Tiré au sort" : "Place libre"}</i>`}</div>${btn("spy", "Être le Cerveau", spy && spy !== me && online(spy) && !E.isBot(st, spy))}</div>
-    <div class="role grow"><p>Les Indics</p><div class="who">${ops.map((u) => who(u, t)).join("") || (x ? `<i>${name(x)}, pour les deux</i>` : "") || (hasTv() && n ? `<i>Ceux qui jouent sur ${TELE ? "cet écran" : "la télé"}</i>` : "<i>Personne</i>")}</div>${btn("op", "Être Indic")}</div></div>`;
+    <div class="role grow"><p>${ops.length === 1 && !hasTv() ? "L'Indic" : "Les Indics"}</p><div class="who">${ops.map((u) => who(u, t)).join("") || (x ? `<i>${name(x)}, pour les deux</i>` : "") || (hasTv() && n ? `<i>Ceux qui jouent sur ${TELE ? "cet écran" : "la télé"}</i>` : !n && E.teamOf(st, E.other(t)).length > 1 && people().length < 4 ? "<i>Un fantôme</i>" : "<i>Personne</i>")}</div>${btn("op", "Être Indic")}</div></div>`;
 }
 const tvAddress = () => `${location.host}${location.pathname.replace(/index\.html$/, "")}tv`;
 function renderLobby() {
@@ -249,10 +251,10 @@ function renderLobby() {
   $("#opts").hidden = !h || TELE;
   if (h && !TELE) {
     const box = (id, on, l, s) => `<label class="check"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span>${l}<small>${s}</small></span></label>`;
-    put("#o-packs", `<legend>Les mots</legend>${box("o-family", o.family, "Version famille", "Sans les mots coquins ni les gros mots, pour jouer avec les enfants")}${box("o-loose", o.loose, "Indices à rallonge", "Autorise les noms composés et les titres : New York, Star Wars")}`);
+    put("#o-packs", `<legend>Les mots</legend>${box("o-piment", !o.family, "Avec piment", "Ajoute des mots coquins et des gros mots, trois au plus par grille. Entre adultes !")}${box("o-loose", o.loose, "Indices à rallonge", "Autorise les noms composés et les titres : New York, Star Wars")}`);
     put("#o-timer", [[0, "Libre"], [60, "1 min"], [120, "2 min"], [180, "3 min"]].map(([v, l]) => `<button type="button" data-timer="${v}" aria-pressed="${o.timer === v}">${l}</button>`).join(""));
     if (document.activeElement !== $("#o-custom")) $("#o-custom").value = o.custom.join(", ");
-    $("#opts-sum").textContent = `(${[o.family ? "version famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.loose ? "indices à rallonge" : "", o.custom.length ? `${o.custom.length} mots à vous` : ""].filter(Boolean).join(", ")})`;
+    $("#opts-sum").textContent = `(${[o.family ? "toute la famille" : "avec piment", o.timer ? `${o.timer / 60} min par tour` : "", o.loose ? "indices à rallonge" : "", o.custom.length ? `${o.custom.length} mots à vous` : ""].filter(Boolean).join(", ")})`;
   }
   const why = problem(), ghost = !why && ["r", "b"].some((t) => !E.teamOf(present(), t).length), alone = people().length + bots < (hasTv() ? 1 : 2);
   put("#lobby-foot", (st.score.r + st.score.b ? `<p class="small">Manches gagnées : Moustaches ${+st.score.r}, Binocles ${+st.score.b}</p>` : "") + (h
@@ -273,7 +275,7 @@ function renderGame() {
   const spy = E.spyOf(st, turn);
   put("#g-clue", over ? `<span class="say">${st.win === st.ghost ? "L'équipe fantôme gagne" : `Les ${T[safe(st.win)]} gagnent`}</span>`
     : st.phase === "cover" ? `<span class="say">${canCover() ? (st.cover === st.ghost ? "L'équipe fantôme joue" : "Indice refusé : c'est cadeau") : st.cover === st.ghost ? `${name(spy)} fait jouer l'équipe fantôme` : `${name(spy)} recouvre un mot`}</span>`
-    : st.phase === "clue" ? `${canAim() ? "" : `<span class="mug think">${pic(spy, turn)}</span>`}<span class="say">${canAim() ? "Trouve un indice pour ton équipe" : `${name(spy)} cherche un indice<span class="dt"><i></i><i></i><i></i></span>`}</span><span class="time" hidden></span>`
+    : st.phase === "clue" ? `${canAim() ? "" : `<span class="mug think">${pic(spy, turn)}</span>`}<span class="say">${canAim() ? `Trouve un indice pour ${soloOp() ? name(soloOp()) : "ton équipe"}` : `${name(spy)} cherche un indice<span class="dt"><i></i><i></i><i></i></span>`}</span><span class="time" hidden></span>`
     : `<span class="mug">${pic(spy, turn)}</span><button class="bulle" data-do="clues" aria-label="Revoir les indices"><span class="clueword">${esc(st.clue.w)}</span><span class="cluenum">${esc(st.clue.n)}</span></button><span class="cote"><span class="tries">${tries()}</span><span class="time" hidden></span></span>`);
   for (const t of ["r", "b"]) put("#panel-" + t, panel(t));
   drawGrid(key);
@@ -359,14 +361,14 @@ function drawBar() {
     k = "clue" + st.gid + st.tn; // ne pas redessiner pendant que le Cerveau écrit
     h = `<form id="clue-form" novalidate><p id="clue-err" class="msg" role="alert"></p><p class="tip small">Touche tes mots pour les compter</p><input id="clue-w" aria-label="Ton indice" placeholder="Ton indice" maxlength="28" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><div class="step" role="group" aria-label="Nombre de mots"><button type="button" data-step="-1" aria-label="Moins">–</button><output id="clue-n">${clueN}</output><button type="button" data-step="1" aria-label="Plus">+</button></div><button class="btn">Envoyer</button></form>`;
   } else if (canPick()) {
-    h = sel != null ? `<button class="btn" data-do="guess">Retourner « ${esc(st.words[sel])} »</button>` : `<span class="grow">${st.tried ? "Touchez un autre mot" : TELE ? "Touchez un mot, ici ou sur un téléphone" : "Touche un mot pour le proposer à ton équipe"}</span>`;
-    if (st.tried) h += `<button class="btn ghost" data-do="pass">On s'arrête là</button>`;
+    h = sel != null ? `<button class="btn" data-do="guess">Retourner « ${esc(st.words[sel])} »</button>` : `<span class="grow">${soloOp() ? (st.tried ? "Touche un autre mot" : "Touche un mot, puis retourne-le") : st.tried ? "Touchez un autre mot" : TELE ? "Touchez un mot, ici ou sur un téléphone" : "Touche un mot pour le proposer à ton équipe"}</span>`;
+    if (st.tried) h += `<button class="btn ghost" data-do="pass">${soloOp() ? "Je m'arrête là" : "On s'arrête là"}</button>`;
     h += hurry;
   } else if (absent) h = `<span class="grow">Votre Cerveau est absent.</span><button class="btn" data-do="takespy">Prendre sa place</button>`;
   else if (TELE) h = `<span class="grow">${st.phase === "clue" ? ["Chut, ça réfléchit… et Mémé dort.", "Chut… Mémé a déjà un œil ouvert.", "Chut… Mémé ne dort plus.", "Plus un geste, Mémé vise."][humeur(st)] : "Un instant…"}</span>${hurry}`;
   else if (!p.team) h = E.teamOf(st, "x").length ? "<span>Duel en cours. Tu joueras à la prochaine !</span>" : ["r", "b"].filter((t) => t !== st.ghost).map((t) => `<button class="btn ghost" data-seat="${t}:op">Aider les ${T[t]}</button>`).join("");
   else {
-    wait = st.phase === "guess" ? (myTurn() ? "Ton équipe cherche. Reste de marbre." : `Les ${T[turn]} cherchent…`) : myTurn() ? `${name(E.spyOf(st, turn))} réfléchit…` : `C'est aux ${T[turn]} de jouer`;
+    wait = st.phase === "guess" ? (myTurn() ? `${soloOp() ? name(soloOp()) : "Ton équipe"} cherche. Reste de marbre.` : `Les ${T[turn]} cherchent…`) : myTurn() ? `${name(E.spyOf(st, turn))} réfléchit…` : `C'est aux ${T[turn]} de jouer`;
     const whistle = st.phase === "guess" && p.role === "spy" && p.team !== st.turn ? `<button class="btn ghost slim" data-do="contest">Indice interdit ?</button>` : "";
     h = `<div class="wait"><span>${wait}</span>${hurry || whistle}</div>${stickers()}`;
   }
@@ -400,15 +402,16 @@ const hist = () => ((st.log || []).length ? `<h3>Les indices</h3><ul class="hist
 // Les règles, une image à la fois
 function rules(k = 0) {
   const mc = (w, t = "", tag = "", i = 0) => `<div class="mc ${t}">${t && t !== "kr" ? `<span>${face(t, i)}</span>` : ""}<b>${w}</b>${tag ? `<em>${tag}</em>` : ""}</div>`;
+  const seuls = st && (st.phase === "lobby" ? people().length < 4 && ["r", "b"].some((t) => !E.teamOf(st, t).length) && people().length > 1 : !!st.ghost); // à 2 ou 3 : une seule équipe, contre un fantôme
   const pages = [
-    ["Deux équipes, 25 mots", `<div class="demo"><div class="lineup">${face("r", 0)}${face("r", 1)}${face("b", 1)}${face("b", 0)}</div><div class="mcs">${mc("Sac")}${mc("Océan")}${mc("Curé")}${mc("Zoo")}</div></div>`,
-      `Une partie des mots est aux <b>Moustaches</b>, une autre aux <b>Binocles</b>. La première équipe qui retrouve <b>tous ses mots</b> gagne. Seuls les deux Cerveaux savent où ils sont.`],
+    [seuls ? "Vous contre un fantôme" : "Deux équipes, 25 mots", `<div class="demo"><div class="lineup ${seuls ? "fantome" : ""}">${face("r", 0)}${face("r", 1)}${face("b", 1)}${face("b", 0)}</div><div class="mcs">${mc("Sac")}${mc("Océan")}${mc("Curé")}${mc("Zoo")}</div></div>`,
+      seuls ? `Sur 25 mots, neuf sont <b>à vous</b>, huit <b>au fantôme</b>. Retrouvez <b>tous les vôtres</b> avant lui. Seul votre Cerveau sait où ils sont.` : `Une partie des mots est aux <b>Moustaches</b>, une autre aux <b>Binocles</b>. La première équipe qui retrouve <b>tous ses mots</b> gagne. Seuls les deux Cerveaux savent où ils sont.`],
     ["Un mot, un chiffre", `<div class="demo"><div class="talk"><span class="mug">${face("r", 0)}</span><span class="bulle"><span class="clueword">Vacances</span><span class="cluenum">3</span></span></div><div class="mcs">${mc("Plage", "kr")}${mc("Avion", "kr")}${mc("Tong", "kr")}</div></div>`,
       `<b>Le Cerveau</b> donne un seul mot et un chiffre. « Vacances 3 » veut dire&nbsp;: trois de nos mots ont un rapport avec les vacances.<br><small>Pas de mot visible sur la table, pas de mot de la même famille, et aucune grimace.</small>`],
-    ["Touchez, retournez", `<div class="demo"><div class="mcs">${mc("Plage", "r", "À vous&nbsp;: continuez", 1)}${mc("Pont", "n", "À personne&nbsp;: c'est fini", 1)}${mc("Zoo", "b", "En face&nbsp;: cadeau&nbsp;!", 1)}</div></div>`,
-      `<b>Les Indics</b> discutent, touchent un mot, puis le retournent. Tant que c'est bon, vous continuez, jusqu'à <b>un essai de plus</b> que le chiffre. Sinon, c'est à l'autre équipe.`],
+    ["Touchez, retournez", `<div class="demo"><div class="mcs">${mc("Plage", "r", "À vous&nbsp;: continuez", 1)}${mc("Pont", "n", "À personne&nbsp;: c'est fini", 1)}${mc("Zoo", "b", seuls ? "Au fantôme&nbsp;: cadeau&nbsp;!" : "En face&nbsp;: cadeau&nbsp;!", 1)}</div></div>`,
+      `${seuls && people().length === 2 ? "<b>L'Indic</b> touche un mot, puis le retourne" : "<b>Les Indics</b> discutent, touchent un mot, puis le retournent"}. Tant que c'est bon, vous continuez, jusqu'à <b>un essai de plus</b> que le chiffre. Sinon, ${seuls ? "le tour est fini, et votre Cerveau choisit un mot que le fantôme trouve" : "c'est à l'autre équipe"}.`],
     ["Ne réveillez pas Mémé", `<div class="demo night"><div class="lineup one">${face("k")}</div></div>`,
-      `Un seul mot sur les 25 fait tirer <b>Mémé Tromblon</b>. L'équipe qui le retourne a perdu, tout de suite.<br><small>Les autres erreurs troublent juste son sommeil.</small>`],
+      `Un seul mot sur les 25 fait tirer <b>Mémé Tromblon</b>. ${seuls ? "Si vous le retournez, c'est perdu, tout de suite" : "L'équipe qui le retourne a perdu, tout de suite"}.<br><small>Les autres erreurs troublent juste son sommeil.</small>`],
   ];
   k = Math.max(0, Math.min(pages.length - 1, k)); const [t, d, x] = pages[k], last = k === pages.length - 1;
   dialog(`<div class="pg">${d}<h2>${t}</h2><p>${x}</p></div>
@@ -443,7 +446,7 @@ function tvhelp() {
 }
 const RATE = ["", "Ouf, c'était moins une.", "Pas mal du tout.", "Du travail propre.", "De vrais professionnels.", "Le fantôme n'en revient pas.", "Vous lisez dans les pensées ?", "Légendaire.", "Trop beau. Montrez vos manches."];
 const PRIZE = {
-  meme: (a) => ["A réveillé Mémé", ""], cerveau: (a) => ["Cerveau en or", `${a.n} mots avec « ${esc(a.w)} »`], flair: (a) => ["Meilleur flair", `${a.n} bons mots`],
+  meme: (a) => ["A réveillé Mémé", ""], cerveau: (a) => ["Cerveau en or", `${a.n} mots avec « ${esc(a.w).replace(/ (\S+)$/, "\u00a0$1")} »`], flair: (a) => ["Meilleur flair", `${a.n} bons mots`],
   double: (a) => ["Agent double", `${a.n} mots offerts en face`], guide: (a) => ["Guide touristique", `${a.n} touristes trouvés`],
 };
 // Mémé a toujours le dernier mot
@@ -451,6 +454,7 @@ function motDeMeme(w, lost) {
   const o = E.other(w), reste = +st.left[o], n = [...String(st.gid)].reduce((a, c) => a + c.charCodeAt(0), 0), un = (a) => a[n % a.length];
   if (st.why === "meme") return un(["Qui a touché à mon mot ?", "On ne réveille pas une dame à cette heure-ci.", "Je vous avais prévenus.", "La prochaine fois, je vise."]);
   if (lost) return "Battus par un fantôme. À mon âge, on aura tout vu.";
+  if (st.ghost) return un(["Un fantôme de moins dans mon salon.", "Vous l'avez vexé. Il va bouder dans l'armoire.", "J'ai dormi comme un bébé. Vous avez fini ?"]);
   if (reste === 1) return un([`À un mot près, les ${T[o]}. J'en ai renversé ma tisane.`, `Un mot, les ${T[o]}. Il vous manquait un mot.`]);
   if (reste >= 5) return un([`Les ${T[o]} ? Même mon chat joue mieux.`, `Encore ${reste} mots, les ${T[o]} ? Je me recouche.`]);
   return un(["J'ai dormi comme un bébé. Vous avez fini ?", `Bravo les ${T[w]}. Les autres, à la vaisselle.`, "Pas un coup de feu. Je m'ennuie."]);
@@ -458,17 +462,18 @@ function motDeMeme(w, lost) {
 function endDialog() {
   const first = endSeen !== st.gid; endSeen = st.gid;
   const w = safe(st.win), lost = w === st.ghost, x = E.teamOf(st, "x")[0], left = st.ghost && !lost ? +st.left[st.ghost] : 0;
-  const prizes = E.awards(st, (u) => isTv(members[u])).map((a) => { const [title, more] = PRIZE[a.id](a), t = (st.players[a.u] || {}).team; return `<li>${t ? mug(a.u, t) : `<span class="mug">${face("n", 2)}</span>`}<span><b>${title}</b><br>${name(a.u)}${more ? `, ${more}` : ""}</span></li>`; }).join("");
+  const devins = Object.values(st.players).filter((p) => p.role === "op").length; // « meilleur flair » n'a pas de sens quand une seule personne devine
+  const prizes = E.awards(st, (u) => isTv(members[u])).filter((a) => a.id !== "flair" || devins > 1).map((a) => { const [title, more] = PRIZE[a.id](a), t = (st.players[a.u] || {}).team; return `<li>${t ? mug(a.u, t) : `<span class="mug">${face("n", 2)}</span>`}<span><b>${title}</b><br>${name(a.u)}${more ? `, ${more}` : ""}</span></li>`; }).join("");
   const wait = people().filter((u) => !st.players[u]);
   dialog(`<img class="sun" src="css/rayons.webp" alt=""><div class="lineup">${(lost ? [face("k")] : E.teamOf(st, w).slice(0, 4).map((u) => pic(u, w)).concat(x ? [face("n", 1)] : [])).map((f, i) => `<span style="--i:${i}">${f}</span>`).join("")}</div>
-  <h2>${lost ? "L'équipe fantôme gagne" : `Les ${T[w]} gagnent !`}</h2>
-  <p class="why">${st.why === "meme" ? `Les ${T[E.other(w)]} ont réveillé Mémé.` : lost ? "Elle a trouvé tous ses mots avant vous." : left ? `<b>Score : ${left} sur 8.</b> ${RATE[left]}` : x ? `${name(E.spyOf(st, w))} gagne avec ${name(x)}.` : "Tous leurs mots sont trouvés."}</p>
+  <h2>${lost ? "L'équipe fantôme gagne" : st.ghost ? "Le fantôme est battu !" : `Les ${T[w]} gagnent !`}</h2>
+  <p class="why">${st.why === "meme" ? (st.ghost ? "Vous avez réveillé Mémé." : `Les ${T[E.other(w)]} ont réveillé Mémé.`) : lost ? "Elle a trouvé tous ses mots avant vous." : left ? `<b>Score : ${left} sur 8.</b> ${RATE[left]}` : x ? `${name(E.spyOf(st, w))} gagne avec ${name(x)}.` : "Tous leurs mots sont trouvés."}</p>
   <div class="mot"><span class="mug">${memeImg(st.why === "meme" ? 3 : 2)}</span><span class="bulle">${motDeMeme(w, lost)}</span></div>
-  <div class="tally"><span class="r">${badge("r")}${+st.score.r}</span><small>manches<br>gagnées</small><span class="b">${badge("b")}${+st.score.b}</span></div>
+  <div class="tally">${["r", "b"].map((t) => `<span class="${t}">${st.ghost ? `<em>${t === st.ghost ? "Fantôme" : "Vous"}</em>` : badge(t)}${+st.score[t]}</span>`).join("<small>manches<br>gagnées</small>")}</div>
   ${prizes ? `<ul class="prizes">${prizes}</ul>` : ""}
   ${wait.length ? `<p>${wait.map(name).join(", ")} ${wait.length > 1 ? "attendent" : "attend"} une place : passez par « Équipes ».</p>` : ""}
   ${(st.log || []).length ? `<details class="played"><summary>Revoir les indices</summary>${hist()}</details>` : ""}
-  <div class="bas">${isBoss() ? `<div class="row two"><button class="btn ghost" data-do="start">Rejouer<small>mêmes rôles</small></button><button class="btn grow" data-do="rotate">Rejouer<small>nouveaux Cerveaux</small></button></div>` : `<p>${name(boss())} peut relancer une manche.</p>`}
+  <div class="bas">${isBoss() ? `<div class="row two"><button class="btn ghost" data-do="start">Rejouer<small>mêmes rôles</small></button><button class="btn grow" data-do="rotate">Rejouer<small>${!st.ghost ? "nouveaux Cerveaux" : E.teamOf(st, E.other(st.ghost)).length === 2 && !hasTv() ? "on échange" : "nouveau Cerveau"}</small></button></div>` : `<p>${name(boss())} peut relancer une manche.</p>`}
   <div class="pills">${isBoss() ? `<button class="pill" data-do="lobby">${icon("people")}Équipes et mots</button>` : ""}<button class="pill" data-do="close">${icon("grid")}Voir la grille</button></div></div>`, `fin ${lost ? "k" : w}`);
   if (first) { sfx(lost ? "lose" : "win"); if (!lost) confetti($("#dlg"), w); }
 }
@@ -539,7 +544,7 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
-  if (e.target.id === "o-family") act("opts", { family: e.target.checked });
+  if (e.target.id === "o-piment") { store.set("piment", e.target.checked ? "1" : null); act("opts", { family: !e.target.checked }); }
   if (e.target.id === "o-loose") act("opts", { loose: e.target.checked });
   if (e.target.id === "o-custom") { store.set("custom", e.target.value); act("opts", { custom: e.target.value }); }
 });

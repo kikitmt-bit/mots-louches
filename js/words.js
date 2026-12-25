@@ -88,7 +88,7 @@ export const CATS = {
     Voiture, Camion, Bus, Tracteur, Moto, Scooter, Vélo, Trottinette, Skateboard, Patins, Train, Métro, Tramway, Avion,
     Hélicoptère, Montgolfière, Parachute, Bateau, Paquebot, Sous-marin, Kayak, Pédalo, Jet-ski, Ambulance, Taxi, Caravane,
     Camping-car, Limousine, Corbillard, Remorque, Grue, Bulldozer, Robot, Moteur, Volant, Frein, Klaxon, Pneu, Radar, GPS,
-    Essence, Permis, Fourrière, Embouteillage, Auto-stop, Téléphérique, Luge, Calèche, Char, Tank, Planche à voile, Radeau`) },
+    Essence, Permis, Fourrière, Auto-stop, Téléphérique, Luge, Calèche, Char, Tank, Planche à voile, Radeau`) },
 
   jeux: { name: "Sports et jeux", words: L(`
     Football, Rugby, Tennis, Golf, Ski, Boxe, Judo, Catch, Sumo, Natation, Plongée, Surf, Escalade, Marathon, Tour de France,
@@ -102,7 +102,7 @@ export const CATS = {
     Pétard, Anniversaire, Mariage, Enterrement, Baptême, Carnaval, Halloween, Pâques, Karaoké, Slow, Disco, Macarena,
     Accordéon, Guitare, Piano, Batterie, Trompette, Flûte, Tambour, Violon, Harmonica, Triangle, Micro, Concert, Opéra,
     Orchestre, Fanfare, Chorale, Rap, Rock, Tube, Film, Série, Western, Dessin animé, Bande dessinée, Roman, Poème, Télé,
-    Radio, Pub, Selfie, Photo, Paparazzi, Tapis rouge, Oscar, Star, Fan, Autographe, Magie, Spectacle, Scène, Applaudissement,
+    Radio, Pub, Selfie, Photo, Paparazzi, Tapis rouge, Oscar, Star, Fan, Autographe, Magie, Spectacle, Scène,
     Danse, Valse, Tango, Kermesse, Bal, Calendrier de l'Avent, Crèche, Étrenne, Galette des rois, Fève,
     Pinata, Déguisement, Discours, Toast, Bouquet`) },
 
@@ -116,7 +116,7 @@ export const CATS = {
   bureau: { name: "École, travail et argent", words: L(`
     Cartable, Crayon, Gomme, Règle, Stylo, Cahier, Tableau, Craie, Dictée, Devoirs, Examen, Diplôme, Bac, Récré, Cantine,
     Colle, Bulletin, Note, Réunion, Salaire, Prime, Augmentation, Impôts, Amende, Facture, Billet, Pièce, Chèque,
-    Carte bleue, Crédit, Dette, Loyer, Héritage, Testament, Divorce, Formulaire, Tampon, Agrafeuse, Photocopieuse,
+    Carte bleue, Crédit, Dette, Loyer, Héritage, Testament, Divorce, Formulaire, Tampon, Agrafeuse,
     Imprimante, Trombone, Grève, Vacances, Lundi, Week-end, Retraite, Licenciement, Entretien, CV, Pause café,
     Promotion, Soldes, Ticket de caisse, Code-barres, Contrat, Signature, Enveloppe,
     Timbre, Colis, Paperasse, File d'attente, Rendez-vous, Agenda, Calculette, Compas, Équerre, Dictionnaire, Punition`) },
@@ -130,7 +130,7 @@ export const CATS = {
   piment: { name: "Pimenté", spicy: true, words: L(`
     Capote, Fessée, Suçon, Menottes, Strip-tease, Kamasutra, Viagra, Sextoy, Partouze, Plan cul, Coup d'un soir,
     Échangiste, Libertin, Cougar, Gigolo, Amant, Cocu, Adultère, Drague, Nudiste, Zizi, Nichons, Couilles, Fesses, Téton,
-    Pipe, Missionnaire, Orgasme, Préliminaires, Sexto, Nudes, Tinder, Plan à trois, Cinq à sept, Vieux cochon, Pervers,
+    Pipe, Missionnaire, Orgasme, Sexto, Nudes, Tinder, Plan à trois, Cinq à sept, Vieux cochon, Pervers,
     Voyeur, Sugar daddy, Lubrifiant, Érection, Gaule, Calbute, Épilation, Boulet, Blaireau, Tocard, Beauf, Cassos, Lèche-cul, Fayot, Glandeur, Branleur, Radin, Relou, Crevard, Mytho, Abruti,
     Crétin, Enfoiré, Pue-des-pieds, Tête de nœud, Connard, Pot-de-vin, Faux-cul,
     Caca, Pipi, Vomi, Morve, Crotte, Diarrhée, Cuite, Picole, Joint, Dealer, Alcootest, Garde à vue, Videur, After, Shot`) },

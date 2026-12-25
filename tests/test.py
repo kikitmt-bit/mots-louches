@@ -112,6 +112,7 @@ SIM = """async () => {
     const fam = n % 4 === 0, g = E.drawWords({ family: fam }, used), per = {};
     ok(g.length === 25 && new Set(g.map(E.norm)).size === 25, 'grille de 25');
     const s = g.filter((w) => cat[w].spicy).length; spice[s]++;
+    { const P = (w) => [w, ...w.split(/[\\s'’-]+/)].map((x) => E.norm(x).replace(/[sx]$/, '')).filter((x) => x.length > 3); for (let i = 0; i < 25; i++) for (let j = 0; j < i; j++) if (P(g[i]).some((a) => P(g[j]).includes(a))) bad.push('mots voisins : ' + g[i] + ' / ' + g[j]); }
     ok(!fam || s === 0, 'piment en version famille'); ok(s <= 3, 'trop de piment');
     g.forEach((w) => (per[cat[w].cat] = (per[cat[w].cat] || 0) + 1)); ok(Math.max(...Object.values(per)) <= 3, 'famille trop présente');
     used = [...used, ...g].slice(-400);
@@ -187,7 +188,7 @@ with sync_playwright() as p:
             wide = q.evaluate("[...document.querySelectorAll('#lobby *')].filter(e => !e.closest('.wm') && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName + '.' + e.className)")
             assert not wide and q.evaluate("document.documentElement.scrollWidth <= innerWidth"), ("le salon déborde", wide)
         shot(a, "2-salon")
-        a.click("summary"); a.check("#o-family"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('famille')")
+        a.click("summary"); a.check("#o-piment"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('piment')"); a.uncheck("#o-piment"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('famille')")
         a.fill("#o-custom", "Tonton Michel, <b>Zoé</b>, Photocopieuse"); a.locator("#o-custom").blur()
         a.click('[data-timer="120"]'); a.wait_for_selector('[data-timer="120"][aria-pressed=true]'); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('3 mots à vous')")
         shot(a, "2-reglages"); a.click("[data-do=start]")
@@ -233,11 +234,11 @@ with sync_playwright() as p:
 
     if PART == "duo":
         c = ctx(); x = create("Xavier", c, "&rapide"); y = join("Yasmine", x.inner_text("#lobby-code"), c, "&rapide")
-        x.wait_for_function("document.querySelectorAll('.team.r .p').length === 2"); x.click("[data-do=start]:not([disabled])")
+        x.wait_for_function("document.querySelectorAll('.team.r .p').length === 2"); shot(x, "10-duo-salon"); x.click("#lobby [data-do=rules]"); shot(x, "10-duo-regles-1"); assert "contre un fantôme" in x.inner_text("#dlg"); [(x.click(f"[data-page='{k}']"), shot(x, f"10-duo-regles-{k + 1}")) for k in (1, 2, 3)]; x.click(".pied [data-do=close]"); x.click("[data-do=start]:not([disabled])")
         for q in (x, y): q.wait_for_selector(".card")
         x.wait_for_timeout(400); s, o = (x, y) if x.locator("#clue-form").count() else (y, x)
         for k in range(12):
-            calm(s); clue(s, "lointain", 1); o.wait_for_selector(".clueword"); calm(o)
+            calm(s); assert "ton équipe" not in s.inner_text("#game"), s.inner_text("#game"); shot(s, "10-duo-cerveau") if not k else 0; clue(s, "lointain", 1); o.wait_for_selector(".clueword"); calm(o); assert "équipe" not in o.inner_text("#g-bar") and "Ton équipe" not in s.inner_text("#g-bar"), "à deux, on ne parle pas à une équipe"; (shot(o, "10-duo-indic"), shot(s, "10-duo-marbre")) if not k else 0
             if k == 0: # un touriste : le Cerveau choisit ensuite le mot que trouve le fantôme
                 pick(s, o, "n").click("[data-do=guess]"); s.wait_for_selector(".card.can"); calm(s); shot(s, "10-fantome"); assert s.locator(".card.can").count() == 8; cover(s); assert s.locator(".card.rev").count() == 2; continue
             for _ in range(2):
@@ -245,7 +246,7 @@ with sync_playwright() as p:
                 if o.locator("#dlg[open]").count(): break
             if o.locator("#dlg[open]").count(): break
             cover(s)
-        o.wait_for_timeout(500); assert "Score :" in o.inner_text("#dlg").replace("\u00a0", " "), o.inner_text("#dlg"); shot(o, "10-score-duo"); print("partie à 2 contre le fantôme, gagnée avec un score : ok")
+        o.wait_for_timeout(500); assert "Score :" in o.inner_text("#dlg").replace("\u00a0", " "), o.inner_text("#dlg"); shot(o, "10-score-duo"); assert "fantôme est battu" in o.inner_text("#dlg") and "Binocles" not in o.inner_text("#dlg") and "Meilleur flair" not in o.inner_text("#dlg"); shot(x, "10-score-duo-chef"); assert "on échange" in x.inner_text("#dlg"); print("partie à 2 contre le fantôme, gagnée avec un score : ok")
 
     if PART == "duel":
         c = ctx(); q = [create("Ana", c, "&rapide")]; code = q[0].inner_text("#lobby-code"); q += [join(n, code, c, "&rapide") for n in ("Ben", "Cléo")]
@@ -270,9 +271,9 @@ with sync_playwright() as p:
         k.click("[data-do=start]"); tv.wait_for_selector(".card"); tv.wait_for_timeout(700); shot(tv, "22-tv-annonce"); calm(tv)
         assert tv.locator("[class*=key-]").count() == 0, "la télé montre la grille secrète"
         t = turn(tv); s = next(z for z in ph if z.locator("#clue-form").count()); clue(s, "vacances", 2); tv.wait_for_timeout(500); shot(tv, "23-tv-indice"); calm(tv)
-        own = s.evaluate(f"[...document.querySelectorAll('.card.key-{t}')].map(e => e.dataset.i)"); ind = next(z for z in ph if "Touche un mot" in z.inner_text("#g-bar"))
+        own = s.evaluate(f"[...document.querySelectorAll('.card.key-{t}')].map(e => e.dataset.i)"); ind = next(z for _ in range(40) for z in ph if "Touche un mot" in z.inner_text("#g-bar") or z.wait_for_timeout(100))
         ind.click(f'.card[data-i="{own[1]}"]'); tv.click(f'.card[data-i="{own[0]}"]'); tv.wait_for_selector("[data-do=guess]"); tv.wait_for_selector(".m b"); shot(tv, "24-tv-choix")
-        tv.click("[data-do=guess]"); tv.wait_for_selector(".susp"); tv.wait_for_timeout(350); shot(tv, "25-tv-suspense"); tv.wait_for_selector("#flash:not([hidden])"); tv.wait_for_timeout(600); shot(tv, "25-tv-retournee"); assert ph[1].is_hidden("#flash"), "les téléphones doivent laisser la vedette à la télé"; calm(tv)
+        tv.evaluate("() => { const f = document.querySelector('#flash'); new MutationObserver(() => { if (!f.hidden) window.vu = true; }).observe(f, { attributes: true }); }"); tv.click("[data-do=guess]"); tv.wait_for_selector(".susp"); tv.wait_for_timeout(350); shot(tv, "25-tv-suspense"); tv.wait_for_function("window.vu"); shot(tv, "25-tv-retournee"); assert ph[1].is_hidden("#flash"), "les téléphones doivent laisser la vedette à la télé"; calm(tv)
         for i in own[1:3]: tv.click(f'.card[data-i="{i}"]'); tv.click("[data-do=guess]"); tv.wait_for_timeout(1000); calm(tv)
         shot(tv, "26-tv-partie"); calm(tv)
         for n, w, h in [("hd", 1280, 720), ("vieille", 960, 540), ("tablette", 1180, 820), ("debout", 820, 1180)]: tv.set_viewport_size({"width": w, "height": h}); assert tv.evaluate("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1"), f"la télé déborde en {w}x{h}"; shot(tv, f"27-tv-{n}")
