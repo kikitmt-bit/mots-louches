@@ -40,7 +40,7 @@ export function actor(st, uid) {
 
 // Répartit les téléphones au lancement. Si tout le monde a le sien, rien à partager.
 // Sinon chaque équipe en a au moins un (une équipe qui en a deux en prête un à celle qui n'en a pas) ; s'il n'y en a qu'un en tout, il sert aux deux.
-export function sharePhones(st, phones, board, prev = {}) {
+export function sharePhones(st, phones, prev = {}) {
   const teams = TEAMS.filter((t) => teamOf(st, t).length), own = { r: [], b: [] }, spare = [], share = {};
   if (!guestsOf(st).length || !phones.length) return share;
   if (phones.length === 1) return { [phones[0]]: teams.join("") };
@@ -50,7 +50,7 @@ export function sharePhones(st, phones, board, prev = {}) {
     own[t] = from.splice(from.indexOf(u), 1);
   }
   for (const t of teams) {
-    if (own[t].includes(spyOf(st, t)) && (own[t].length > 1 || board)) continue; // le Cerveau garde le sien, les Indics ont un autre écran
+    if (own[t].includes(spyOf(st, t)) && own[t].length > 1) continue; // le Cerveau garde le sien, les Indics en ont un autre (une télé ne suffit pas : on ne peut pas toujours y toucher les mots)
     share[own[t].find((x) => (prev || {})[x] === t) || own[t][0]] = t;
   }
   return share;
@@ -163,7 +163,7 @@ export const clueWarn = (st, word) => st.words.find((x, i) => !st.rev[i] && alik
 function start(st, env) {
   if (startProblem(st, env.board()) || (guestsOf(st).length && !env.phones().length)) return false;
   drawSpies(st, env);
-  st.share = guestsOf(st).length ? sharePhones(st, env.phones(), env.board(), st.share) : {};
+  st.share = guestsOf(st).length ? sharePhones(st, env.phones(), st.share) : {};
   const none = (t) => !teamOf(st, t).length;
   st.ghost = none("r") ? "r" : none("b") ? "b" : null;
   st.first = st.ghost ? other(st.ghost) : st.first ? other(st.first) : env.rand() < 0.5 ? "r" : "b";
@@ -273,7 +273,7 @@ export function apply(st, env, uid, a) {
       return true;
     case "relay": // le téléphone qu'une équipe se passait s'est éteint : on répartit ceux qui restent
       if (env.tv(uid) || !stranded(st, env.phones(), env.board())) return false;
-      st.share = sharePhones(st, env.phones(), env.board(), st.share); Object.assign(st.knows, st.share);
+      st.share = sharePhones(st, env.phones(), st.share); Object.assign(st.knows, st.share);
       return true;
     case "mix": {
       if (st.phase !== "lobby" || !isHost) return false;

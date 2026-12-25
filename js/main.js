@@ -256,7 +256,7 @@ function phonesHtml() {
   if (!g) return `${head}chacun le sien.</b> Quelqu'un n'a pas de téléphone ? Écris son prénom.`;
   if (n < 4) return `${head}ça marche.</b> Vous jouerez ensemble contre un fantôme. Deux équipes à partir de 4 joueurs.`;
   if (p < 2) return `${head}ça marche,</b> vous vous le passerez. Le mieux, c'est deux, un par équipe : entrez le code sur un autre téléphone.`;
-  return `${head}parfait,</b> chaque équipe aura le sien.`;
+  return `${head}${hasTv() ? "avec la télé, c'est l'idéal,</b>" : "parfait,</b>"} chaque équipe aura le sien.`;
 }
 const tvAddress = () => `${location.host}${location.pathname.replace(/index\.html$/, "")}tv`;
 function renderLobby() {
@@ -453,7 +453,7 @@ function rules(k = 0) {
   <p><b>Les équipes :</b> choisissez vos places, ou touchez « Tirer au sort » : le hasard fait les équipes et désigne les Cerveaux.</p>
   <p><b>À 2 ou 3 :</b> une seule équipe, contre une équipe fantôme. À chaque tour, votre Cerveau choisit le mot qu'elle trouve. Moins elle en trouve, meilleur est votre score.</p>
   <p><b>À 3, en duel :</b> deux Cerveaux s'affrontent, et le troisième devine pour les deux.</p>
-  <p><b>Avec une télé ou une tablette :</b> le plateau s'affiche en grand et on peut y toucher les mots. Il faut quand même un téléphone, pour les Cerveaux.</p></div></details>` : ""}
+  <p><b>Avec une télé ou une tablette :</b> le plateau s'affiche en grand et on peut y toucher les mots. L'idéal à plusieurs : la télé et deux téléphones, un par équipe.</p></div></details>` : ""}
   <div class="pied"><div class="dots" aria-label="Page ${k + 1} sur ${pages.length}">${pages.map((_, i) => `<i class="${i === k ? "on" : ""}"></i>`).join("")}</div>
   <div class="row two">${k ? `<button class="btn ghost" data-page="${k - 1}">Retour</button>` : `<button class="btn ghost" data-do="close">Fermer</button>`}${last ? `<button class="btn grow" data-do="close">C'est compris</button>` : `<button class="btn grow" data-page="${k + 1}">Suivant</button>`}</div></div>`);
 }
@@ -465,7 +465,7 @@ function menu() {
   ${TELE ? "" : `<button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>${hasTv() ? "" : `<button class="btn ghost" data-do="tvhelp">Ajouter une télé</button>`}`}
   ${isBoss() && playing() ? `<button class="btn ghost" data-do="lobby">Arrêter la manche</button>` : ""}<button class="btn ghost" data-do="quit">Quitter la partie</button></div>${hist()}`);
 }
-const TVGAIN = "<b>C'est facultatif.</b> La grille s'y affiche en grand, avec les sons et la musique, et on touche les mots dessus. Il faut quand même un téléphone ou deux, pour les Cerveaux.";
+const TVGAIN = "<b>C'est facultatif, mais c'est l'idéal à plusieurs :</b> la télé pour tout le monde, et deux téléphones, un par équipe. La grille s'affiche en grand, avec les sons et la musique. On choisit les mots sur le téléphone, ou sur l'écran s'il est tactile.";
 function tvhome() { // à l'accueil : à quoi sert la télé, avant de changer cet appareil en grand écran
   dialog(`<h2>Une télé ou une tablette ?</h2><p>${TVGAIN}</p><p>Crée d'abord la partie sur ton téléphone. Puis, sur la télé, ouvre <b class="addr">${esc(tvAddress())}</b> et tape le code de la partie.</p>
   <button class="btn" data-do="close">Compris</button><a class="btn ghost" href="?${LOCAL ? "local=tele&" : ""}tele">Cet appareil sera le plateau</a>`);

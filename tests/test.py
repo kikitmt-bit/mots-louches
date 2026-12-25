@@ -1,13 +1,13 @@
 """Teste tout dans Chrome, sans toucher à Firebase. Captures dans tests/captures/.
 Usage : python tests/test.py              (toutes les parties, en même temps)
-        python tests/test.py quatre tele  (seulement celles-là : moteur, quatre, reprise, duo, bots, tele, tablette, duel, partage, seul, relais)"""
+        python tests/test.py quatre tele  (seulement celles-là : moteur, quatre, reprise, duo, bots, tele, tablette, duel, partage, seul, relais, ideal)"""
 import functools, http.server, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "captures"; OUT.mkdir(exist_ok=True)
-PARTS = ["tele", "quatre", "reprise", "bots", "moteur", "duo", "tablette", "duel", "partage", "seul", "relais"] # les plus longues d'abord
+PARTS = ["tele", "quatre", "reprise", "bots", "moteur", "duo", "tablette", "duel", "partage", "seul", "relais", "ideal"] # les plus longues d'abord
 
 if len(sys.argv) != 2: # chaque partie dans son propre processus, trois à la fois (au-delà, 8 Go de mémoire ne suivent plus)
     from concurrent.futures import ThreadPoolExecutor
@@ -373,6 +373,14 @@ with sync_playwright() as p:
             [q.click("#gate [data-do=open]") for q in (a, b) if q.locator("#gate:not([hidden])").count()]; calm(a); a.click("[data-do=menu] >> visible=true"); a.click("#dlg [data-do=lobby]"); a.click("#ask [data-do=yes]"); a.wait_for_selector("#lobby:not([hidden])"); b.wait_for_selector("#lobby:not([hidden])")
         [(calm(q), shot(q, f"14-deux-{i}")) for i, q in enumerate((a, b))]
         n = finish([a, b], "sept joueurs, deux téléphones"); print(f"sept joueurs avec deux téléphones : partie finie, {n} passages, ok")
+
+    if PART == "ideal": # la config conseillée : une télé, deux téléphones, sept joueurs ; personne ne touche la télé
+        c = ctx(1920, 1080, 1); tv = player("tele", None, c, "&tele&rapide"); tv.click("#btn-create"); tv.wait_for_selector("#lobby:not([hidden])"); code = tv.inner_text("#lobby-code")
+        ph = [join(n, code, c, "&rapide") for n in ("Kiki", "Berta")]; [q.set_viewport_size({"width": 375, "height": 667}) for q in ph]; a, b = ph; add(a, ["Tom", "Mao", "Mat", "Zoé", "Luc"])
+        a.wait_for_function("document.querySelectorAll('.team .p').length === 7"); assert "avec la télé, c'est l'idéal" in a.inner_text("#phones"); shot(a, "16-ideal-tel"); shot(tv, "16-ideal-tele")
+        a.click("[data-do=mix]"); tv.wait_for_selector("#draw .tk"); tv.wait_for_selector("#draw", state="hidden"); a.click("[data-do=start]:not([disabled])")
+        for q in (tv, a, b): q.wait_for_selector("#game:not([hidden])")
+        n = finish(ph, "télé, deux téléphones, sept joueurs"); assert n and tv.locator(".card.key-k:not(.rev)").count() == 0; tv.wait_for_selector("#dlg[open]"); shot(tv, "16-ideal-fin"); print(f"télé, deux téléphones, sept joueurs : partie finie sans toucher la télé, {n} passages, ok")
 
     if PART == "relais": # un des deux téléphones s'éteint en pleine manche : on continue sur l'autre
         c = ctx(); a = create("Kiki", c, "&rapide"); code = a.inner_text("#lobby-code"); add(a, ["Berta", "Tom", "Mao", "Mat"]); a.wait_for_function("document.querySelectorAll('.team .p').length === 5"); b = join("Berta", code, c, "&rapide")
